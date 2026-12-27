@@ -1,0 +1,2 @@
+set(APP_NAME "Example" CACHE STRING "" FORCE)
+set(APP_DISPLAY_NAME "My Tendenci App" CACHE STRING "" FORCE)

@@ -1,0 +1,8 @@
+from django.urls import re_path
+from . import views
+
+urlpatterns = [
+    re_path(r'^forums/forums/', views.forums_json, name="json_forums"),
+    re_path(r'^forums/topics/', views.topics_json, name="json_topics"),
+    re_path(r'^forums/posts/', views.posts_json, name="json_posts"),
+]

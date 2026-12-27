@@ -1,0 +1,38 @@
+pragma Singleton
+import QtQuick
+
+QtObject {
+    readonly property string appName: "Tendenci App"
+    readonly property string siteHost: "demo.tendenci.com"
+    readonly property string baseUrl: "https://" + siteHost
+    readonly property string eventsFallbackUrl: baseUrl + "/events/"
+    readonly property string registrationsFallbackUrl: baseUrl + "/events/my-registrations/"
+
+    // Brand palette + neutrals
+    readonly property color primary: "#FFFFFF"      // Magenta (drawer header, active accents, Social)
+    readonly property color accent: "#FFFFFF"       // Gold (selected day ring, primary CTA / highlights)
+    readonly property color ink: "#000000"          // Primary text / icons
+    readonly property color mutedInk: "#5F6368"     // Secondary labels
+    readonly property color surface: "#FFFFFF"      // Functional lists, cards, toolbar
+    readonly property color subtleSurface: "#F5F5F5"// Agenda panel, incoming chat bubbles
+    readonly property color outgoingBubble: "#FCE8F3" // Tinted primary for sent messages
+    readonly property color outgoingInk: "#000000"
+    readonly property color border: "#E0E0E0"
+    readonly property color loginBackdropTop: "#FFFFFF"
+    readonly property color loginBackdropBottom: "#FFFFFF"
+    readonly property color errorText: "#B00020"
+
+    // Event category colors (keyed by title substring)
+    readonly property var eventPalette: ({
+    })
+
+    function colorForTitle(title, fallbackColor) {
+        const t = String(title || "")
+        for (const key in eventPalette) {
+            if (t.toLowerCase().indexOf(key.toLowerCase()) !== -1) {
+                return eventPalette[key]
+            }
+        }
+        return fallbackColor || "#1A73E8"
+    }
+}

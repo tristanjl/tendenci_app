@@ -53,4 +53,12 @@ compile_commands.json
 # QtCreator local machine specific files for imported projects
 *creator.user*
 
+.idea/
+
 *_qmlcache.qrc
+
+Brand.cmake
+BrandTheme.qml
+
+android/AndroidManifest.xml
+android/res
