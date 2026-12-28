@@ -327,10 +327,6 @@ ColumnLayout {
                                         onClicked: {
                                             if (!dayCell.dObj) return
                                             root.selectedDate = dayCell.dObj
-                                            if (!dayCell.dInMonth)
-                                            {
-                                                root.currentMonth = new Date(dayCell.dObj.getFullYear(), dayCell.dObj.getMonth(), 1)
-                                            }
                                             rebuildViews()
                                         }
                                     }
@@ -408,67 +404,12 @@ ColumnLayout {
                 clip: true
                 model: root.selectedDayEvents
 
-                delegate: Rectangle {
-                    id: agendaRow
+                delegate: EventAgendaRow {
                     width: dayAgendaList.width
                     height: 64
-                    radius: 8
-                    color: BrandTheme.subtleSurface
-                    border.color: BrandTheme.border
-
-                    property string evTitle: (modelData && modelData.title) ? modelData.title : "Event"
-                    property string evTime: (modelData && modelData.time) ? modelData.time : ""
-                    property string evLocation: (modelData && modelData.location) ? modelData.location : ""
-                    property string evStart: (modelData && modelData.startDate) ? modelData.startDate : ""
-                    property string evEnd: (modelData && modelData.endDate) ? modelData.endDate : ""
-                    property string evUrl: (modelData && modelData.url) ? modelData.url : ""
-                    property string evColor: (modelData && modelData.color) ? modelData.color : "#1A73E8"
-
-                    function subtitleText()
-                    {
-                        const parts = []
-                        if (evTime.length > 0) parts.push(evTime)
-                        if (evStart.length > 0 && evEnd.length > 0 && evStart !== evEnd)
-                        {
-                            parts.push(`${evStart} to ${evEnd}`)
-                        }
-                        if (evLocation.length > 0) parts.push(evLocation)
-                        return parts.join(" · ")
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        Rectangle {
-                            width: 5
-                            Layout.fillHeight: true
-                            radius: 3
-                            color: BrandTheme.colorForTitle(agendaRow.evTitle, agendaRow.evColor)
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Label {
-                                text: agendaRow.evTitle
-                                font.bold: true
-                                font.pixelSize: 14
-                                color: BrandTheme.ink
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            Label {
-                                text: agendaRow.subtitleText()
-                                font.pixelSize: 12
-                                color: BrandTheme.mutedInk
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.openEventRequested(agendaRow.evTitle, agendaRow.evUrl)
+                    eventData: modelData
+                    onClicked: function(title, url) {
+                        root.openEventRequested(title, url)
                     }
                 }
 

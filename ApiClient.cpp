@@ -743,11 +743,19 @@ void ApiClient::parseRegistrationsJson(const QByteArray &data)
         if (!val.isObject()) continue;
         const QJsonObject obj = val.toObject();
         QVariantMap item;
-        item.insert(QStringLiteral("id"), obj.value(QStringLiteral("id")).toVariant().toString());
-        item.insert(QStringLiteral("title"), obj.value(QStringLiteral("eventTitle")).toString(QStringLiteral("Event Registration")));
-        item.insert(QStringLiteral("status"), obj.value(QStringLiteral("status")).toString());
-        item.insert(QStringLiteral("date"), obj.value(QStringLiteral("date")).toString());
-        item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(obj.value(QStringLiteral("url")).toString(QStringLiteral("/events/")))).toString());
+        QString id = obj.value(QStringLiteral("id")).toVariant().toString();
+        const QString dateStr = obj.value(QStringLiteral("date")).toString();
+        const QString startDateStr = obj.value(QStringLiteral("startDate")).toString();
+        const QString endDateStr = obj.value(QStringLiteral("endDate")).toString();
+
+        item.insert(QStringLiteral("id"), id);
+        item.insert(QStringLiteral("title"), obj.value(QStringLiteral("title")).toString(QStringLiteral("Event Registration")));
+        item.insert(QStringLiteral("startDate"), startDateStr);
+        item.insert(QStringLiteral("endDate"), endDateStr);
+        item.insert(QStringLiteral("time"), obj.value(QStringLiteral("time")).toString());
+        item.insert(QStringLiteral("location"), obj.value(QStringLiteral("location")).toString());
+        item.insert(QStringLiteral("color"), obj.value(QStringLiteral("color")).toString(QStringLiteral("#1A73E8")));
+        item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(QStringLiteral("/events/") + id)).toString());
         parsed.append(item);
     }
 

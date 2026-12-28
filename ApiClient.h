@@ -69,7 +69,7 @@ private:
     static constexpr const char *kTopicPostsApiPath = "/json/forums/posts/";
     static constexpr const char *kTopicPostAddPathTemplate = "/forums/topic/%1/post/add/";
     static constexpr const char *kForumTopicAddPathTemplate = "/forums/forum/%1/topic/add/";
-    static constexpr const char *kRegistrationsApiPath = "/api/registrations/";
+    static constexpr const char *kRegistrationsApiPath = "/json/registrations/";
 
     void setBusy(bool value);
     void setStatus(const QString &msg);

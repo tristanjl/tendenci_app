@@ -2,48 +2,104 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ColumnLayout {
+Rectangle {
     id: root
-    spacing: 0
+    color: BrandTheme.subtleSurface
 
     required property var api
     signal openWebViewRequested(string title, string url)
 
-    ListView {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        model: root.api.registrations
+    property string filterMode: "current" // "current" | "past"
 
-        delegate: ItemDelegate {
-            width: parent.width
-            text: modelData.title || "Event Registration"
-            onClicked: root.openWebViewRequested(modelData.title || "Registration", modelData.url || "")
-        }
-
-        Label {
-            anchors.centerIn: parent
-            visible: parent.count === 0 && !root.api.busy
-            text: "No registrations found.\nTap 'Open in WebView' to view directly."
-            horizontalAlignment: Text.AlignHCenter
-            color: "#5F6368"
-        }
+    function todayIso()
+    {
+        const d = new Date()
+        const y = d.getFullYear()
+        const m = String(d.getMonth() + 1).padStart(2, "0")
+        const day = String(d.getDate()).padStart(2, "0")
+        return `${y}-${m}-${day}`
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.margins: 8
-        spacing: 8
+    function normalizedEndDate(ev)
+    {
+        if (!ev) return ""
+        const raw = String(ev.endDate || ev.date || "").trim()
+        return raw.length >= 10 ? raw.slice(0, 10) : raw
+    }
 
-        Button {
-            text: "Refresh"
-            onClicked: root.api.fetchRegistrations(true)
+    readonly property var filteredRegistrations: {
+        const all = (root.api && root.api.registrations) ? root.api.registrations : []
+        const cutoff = todayIso()
+        const showPast = (root.filterMode === "past")
+        const result = []
+
+        for (let i = 0; i < all.length; i++)
+        {
+            const ev = all[i]
+            if (!ev) continue
+            const endStr = normalizedEndDate(ev)
+            // Treat missing end dates as current so valid upcoming items aren't hidden.
+            const isPast = endStr.length > 0 && endStr < cutoff
+            if (isPast === showPast)
+            {
+                result.push(ev)
+            }
+        }
+        return result
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 14
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Button {
+                Layout.fillWidth: true
+                text: "Current"
+                checkable: true
+                checked: root.filterMode === "current"
+                onClicked: root.filterMode = "current"
+            }
+
+            Button {
+                Layout.fillWidth: true
+                text: "Past"
+                checkable: true
+                checked: root.filterMode === "past"
+                onClicked: root.filterMode = "past"
+            }
         }
 
-        Button {
+        ListView {
+            id: registrationsList
             Layout.fillWidth: true
-            text: "Open in WebView"
-            onClicked: root.openWebViewRequested("My Registrations", BrandTheme.registrationsFallbackUrl)
+            Layout.fillHeight: true
+            spacing: 6
+            clip: true
+            model: root.filteredRegistrations
+
+            delegate: EventAgendaRow {
+                width: registrationsList.width
+                height: 64
+                eventData: modelData
+                onClicked: function(title, url) {
+                    root.openWebViewRequested(title, url)
+                }
+            }
+
+            Label {
+                anchors.centerIn: parent
+                visible: registrationsList.count === 0 && (!root.api || !root.api.busy)
+                text: root.filterMode === "past"
+                      ? "No past event registrations."
+                      : "No current event registrations."
+                horizontalAlignment: Text.AlignHCenter
+                color: BrandTheme.mutedInk
+            }
         }
     }
 }

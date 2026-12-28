@@ -44,6 +44,7 @@ qt_add_qml_module(${APP_TARGET}
         ChatPage.qml
         RegistrationsPage.qml
         BrandTheme.qml
+        EventAgendaRow.qml
 )
 
 target_compile_definitions(${APP_TARGET} PRIVATE
