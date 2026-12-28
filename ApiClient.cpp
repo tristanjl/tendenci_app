@@ -124,6 +124,46 @@ QString trailingPathSegment(const QString &key)
     return key;
 }
 
+QDateTime parseRegistrationDateTime(const QString &raw)
+{
+    QString s = raw.trimmed();
+    if (s.isEmpty()) return {};
+
+    // Strip trailing Z / offset if present so local wall-clock parsing is consistent
+    if (s.endsWith(QLatin1Char('Z'), Qt::CaseInsensitive))
+    {
+        s.chop(1);
+    }
+
+    QDateTime dt = QDateTime::fromString(s, Qt::ISODateWithMs);
+    if (!dt.isValid())
+    {
+        dt = QDateTime::fromString(s, Qt::ISODate);
+    }
+    if (!dt.isValid())
+    {
+        // Fallback for space-separated timestamps
+        QString alt = s;
+        alt.replace(QLatin1Char(' '), QLatin1Char('T'));
+        dt = QDateTime::fromString(alt, Qt::ISODateWithMs);
+        if (!dt.isValid())
+        {
+            dt = QDateTime::fromString(alt, Qt::ISODate);
+        }
+    }
+    return dt;
+}
+
+bool isAllDaySpan(const QDateTime &startDt, const QDateTime &endDt)
+{
+    if (!startDt.isValid() || !endDt.isValid()) return false;
+    const QTime st = startDt.time();
+    const QTime et = endDt.time();
+    const bool startIsMidnight = (st.hour() == 0 && st.minute() == 0 && st.second() == 0 && st.msec() == 0);
+    const bool endIsEndOfDay = (et.hour() == 23 && et.minute() == 59 && et.second() == 59);
+    return startIsMidnight && endIsEndOfDay;
+}
+
 } // namespace
 
 ApiClient::ApiClient(QObject *parent)
@@ -481,6 +521,10 @@ void ApiClient::parseIcsData(const QByteArray &data)
                 const QString startIso = startDate.toString(Qt::ISODate);
                 const QString endIso = rangeEnd.toString(Qt::ISODate);
 
+                const bool allDay = (startIsDateOnly && endIsDateOnly)
+                                    || (startTime == QLatin1String("12:00 am")
+                                        && endTime.startsWith(QLatin1String("11:59 pm")));
+
                 int dayCount = 0;
                 for (QDate d = startDate; d <= rangeEnd && dayCount < 366; d = d.addDays(1), ++dayCount)
                 {
@@ -494,6 +538,7 @@ void ApiClient::parseIcsData(const QByteArray &data)
                     item.insert(QStringLiteral("location"), location);
                     item.insert(QStringLiteral("url"), resolvedUrl);
                     item.insert(QStringLiteral("color"), eventColor);
+                    item.insert(QStringLiteral("allDay"), allDay);
                     parsed.append(item);
                 }
             }
@@ -744,15 +789,36 @@ void ApiClient::parseRegistrationsJson(const QByteArray &data)
         const QJsonObject obj = val.toObject();
         QVariantMap item;
         QString id = obj.value(QStringLiteral("id")).toVariant().toString();
-        const QString dateStr = obj.value(QStringLiteral("date")).toString();
-        const QString startDateStr = obj.value(QStringLiteral("startDate")).toString();
-        const QString endDateStr = obj.value(QStringLiteral("endDate")).toString();
+        const QString startString = obj.value(QStringLiteral("startDate")).toString(
+            obj.value(QStringLiteral("start_date")).toString());
+        const QString endString = obj.value(QStringLiteral("endDate")).toString(
+            obj.contains(QStringLiteral("EndDate"))
+                ? obj.value(QStringLiteral("EndDate")).toString()
+                : obj.value(QStringLiteral("end_date")).toString());
+
+        const QDateTime startDt = parseRegistrationDateTime(startString);
+        const QDateTime endDt = parseRegistrationDateTime(endString);
+
+        const QString startIso = startDt.date().toString(Qt::ISODate);
+        const QString endIso = endDt.date().toString(Qt::ISODate);
+        const bool allDay = isAllDaySpan(startDt, endDt);
+        QString timeLabel;
+        if (!allDay)
+        {
+            timeLabel = startDt.time().toString(QStringLiteral("h:mm ap"));
+            if (endDt.date() == startDt.date() && endDt.time() != startDt.time())
+            {
+                timeLabel += QStringLiteral(" - %1").arg(endDt.time().toString(QStringLiteral("h:mm ap")));
+            }
+        }
 
         item.insert(QStringLiteral("id"), id);
         item.insert(QStringLiteral("title"), obj.value(QStringLiteral("title")).toString(QStringLiteral("Event Registration")));
-        item.insert(QStringLiteral("startDate"), startDateStr);
-        item.insert(QStringLiteral("endDate"), endDateStr);
-        item.insert(QStringLiteral("time"), obj.value(QStringLiteral("time")).toString());
+        item.insert(QStringLiteral("startDate"), startIso);
+        item.insert(QStringLiteral("endDate"), endIso);
+        item.insert(QStringLiteral("endDateTime"), endDt.toString(Qt::ISODate));
+        item.insert(QStringLiteral("allDay"), allDay);
+        item.insert(QStringLiteral("time"), timeLabel);
         item.insert(QStringLiteral("location"), obj.value(QStringLiteral("location")).toString());
         item.insert(QStringLiteral("color"), obj.value(QStringLiteral("color")).toString(QStringLiteral("#1A73E8")));
         item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(QStringLiteral("/events/") + id)).toString());
