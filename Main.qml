@@ -435,24 +435,26 @@ ApplicationWindow {
                 onAccepted: forgotPasswordDialog.accept()
             }
 
-            Image {
-                source: api.resetCaptchaUrl;
-                cache: false;
-                fillMode: Image.PreserveAspectFit;
-                Layout.preferredHeight: 48;
-                Layout.fillWidth: true
-            }
+            RowLayout {
+                Image {
+                    source: api.resetCaptchaUrl;
+                    cache: false;
+                    fillMode: Image.PreserveAspectFit;
+                    Layout.preferredHeight: 48;
+                    Layout.fillWidth: true
+                }
 
-            ToolButton {
-                text: qsTr("Refresh");
-                enabled: !api.busy;
-                onClicked: api.fetchResetCaptcha()
-            }
+                TextField {
+                    id: resetCaptchaInput;
+                    placeholderText: qsTr("Type the letters");
+                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                }
 
-            TextField {
-                id: resetCaptchaInput;
-                placeholderText: qsTr("Type the letters in the image");
-                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                Button {
+                    text: qsTr("Refresh");
+                    enabled: !api.busy;
+                    onClicked: api.fetchResetCaptcha()
+                }
             }
 
             Label {
@@ -514,7 +516,7 @@ ApplicationWindow {
         }
 
         contentItem: ScrollView {
-            implicitHeight: Math.min(win.height * 0.65, 460)
+            implicitHeight: Math.min(win.height * 0.65, 480)
             clip: true
 
             ColumnLayout {
@@ -617,24 +619,26 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
 
-                Image {
-                    source: api.registerCaptchaUrl;
-                    cache: false;
-                    fillMode: Image.PreserveAspectFit;
-                    Layout.preferredHeight: 48;
-                    Layout.fillWidth: true
-                }
+                RowLayout {
+                    Image {
+                        source: api.registerCaptchaUrl;
+                        cache: false;
+                        fillMode: Image.PreserveAspectFit;
+                        Layout.preferredHeight: 48;
+                        Layout.fillWidth: true
+                    }
 
-                ToolButton {
-                    text: qsTr("Refresh");
-                    enabled: !api.busy;
-                    onClicked: api.fetchRegisterCaptcha()
-                }
+                    TextField {
+                        id: registerCaptchaInput;
+                        placeholderText: qsTr("Type the letters");
+                        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    }
 
-                TextField {
-                    id: registerCaptchaInput;
-                    placeholderText: qsTr("Type the letters in the image");
-                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    Button {
+                        text: qsTr("Refresh");
+                        enabled: !api.busy;
+                        onClicked: api.fetchRegisterCaptcha()
+                    }
                 }
 
                 Label {
