@@ -23,15 +23,15 @@ ColumnLayout {
                                         : "Chat"
 
     function goBack()
-{
+    {
         if (activeTopicUrl.length > 0)
-{
+        {
             activeTopicUrl = ""
             activeTopicTitle = ""
             return true
         }
         if (activeForumUrl.length > 0)
-{
+        {
             activeForumUrl = ""
             activeForumTitle = ""
             return true
@@ -48,7 +48,7 @@ ColumnLayout {
         activeTopicTitle = ""
     }
 
-    // Level 0: Forum folders
+    // Level 0: Categorized forums
     ListView {
         id: forumsList
         Layout.fillWidth: true
@@ -56,6 +56,28 @@ ColumnLayout {
         visible: root.activeForumUrl.length === 0
         clip: true
         model: root.api.forums
+
+        section.property: "category"
+        section.criteria: ViewSection.FullString
+        section.labelPositioning: ViewSection.InlineLabels
+        section.delegate: Rectangle {
+            width: forumsList.width
+            height: 34
+            color: BrandTheme.subtleSurface
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 18
+                anchors.right: parent.right
+                anchors.rightMargin: 18
+                text: section
+                font.bold: true
+                font.pixelSize: 13
+                color: BrandTheme.primary
+                elide: Text.ElideRight
+            }
+        }
 
         PullToRefresh {
             flickable: forumsList
@@ -67,11 +89,11 @@ ColumnLayout {
 
         delegate: ItemDelegate {
             width: parent.width
-            implicitHeight: 72
+            implicitHeight: 64
             leftPadding: 18
             rightPadding: 18
             font.pixelSize: 17
-            text: "\uD83D\uDCC1  " + (modelData.title || "Forum")
+            text: modelData.title || "Forum"
             onClicked: {
                 root.activeForumId = String(modelData.id || "")
                 root.activeForumTitle = modelData.title || "Forum"

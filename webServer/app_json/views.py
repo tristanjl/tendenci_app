@@ -126,6 +126,7 @@ def forums_json(request):
         {
             "id": forum.id,
             "title": forum.name,
+            "category": forum.category.name,
             "url": _absolute_url(request, forum),
             "topicCount": forum.topic_count,
         }
