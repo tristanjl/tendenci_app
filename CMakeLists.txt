@@ -45,6 +45,7 @@ qt_add_qml_module(${APP_TARGET}
         RegistrationsPage.qml
         BrandTheme.qml
         EventAgendaRow.qml
+        PullToRefresh.qml
 )
 
 target_compile_definitions(${APP_TARGET} PRIVATE

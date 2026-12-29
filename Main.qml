@@ -55,7 +55,8 @@ ApplicationWindow {
         if (page === "chat")
         {
             api.fetchForums()
-        } else if (page === "registrations")
+        }
+        else if (page === "registrations")
         {
             api.fetchRegistrations()
         }

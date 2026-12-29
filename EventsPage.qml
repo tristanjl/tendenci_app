@@ -229,150 +229,193 @@ ColumnLayout {
     }
 
     // 3-Month Horizontal Carousel
-    ListView {
-        id: monthCarousel
+    Item {
+        id: carouselContainer
         Layout.fillWidth: true
         Layout.preferredHeight: Math.round(root.height * 0.62)
-        orientation: ListView.Horizontal
-        snapMode: ListView.SnapOneItem
-        highlightRangeMode: ListView.StrictlyEnforceRange
-        highlightMoveDuration: 220
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-        model: root.monthPages
-        currentIndex: 1
+        //clip: true
 
-        onWidthChanged: {
-            if (width > 0)
-            {
-                positionViewAtIndex(currentIndex, ListView.SnapPosition)
+        property real gridPullDistance: 0
+        property bool gridDragging: false
+        ListView {
+            id: monthCarousel
+            anchors.fill: parent
+            orientation: ListView.Horizontal
+            snapMode: ListView.SnapOneItem
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            highlightMoveDuration: 220
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            model: root.monthPages
+            currentIndex: 1
+
+            onWidthChanged: {
+                if (width > 0)
+                {
+                    positionViewAtIndex(currentIndex, ListView.SnapPosition)
+                }
             }
-        }
 
-        onMovementEnded: {
-            if (currentIndex === 0)
-            {
-                root.shiftMonth(-1)
-            } else if (currentIndex === 2)
-            {
-                root.shiftMonth(1)
+            onMovementEnded: {
+                if (currentIndex === 0)
+                {
+                    root.shiftMonth(-1)
+                } else if (currentIndex === 2)
+                {
+                    root.shiftMonth(1)
+                }
             }
-        }
 
-        delegate: Item {
-            id: monthPage
-            width: monthCarousel.width
-            height: monthCarousel.height
+            delegate: Item {
+                id: monthPage
+                width: monthCarousel.width
+                height: monthCarousel.height
 
-            property var pageRows: modelData || []
+                property var pageRows: modelData || []
 
-            Column {
-                id: monthGridColumn
-                anchors.fill: parent
-                spacing: 0
+                Column {
+                    id: monthGridColumn
+                    anchors.fill: parent
+                    spacing: 0
 
-                Repeater {
-                    model: monthPage.pageRows
+                    Repeater {
+                        model: monthPage.pageRows
 
-                    Item {
-                        id: weekRowItem
-                        width: monthGridColumn.width
-                        height: monthGridColumn.height / 6
+                        Item {
+                            id: weekRowItem
+                            width: monthGridColumn.width
+                            height: monthGridColumn.height / 6
 
-                        property var rowDays: (modelData && modelData.days) ? modelData.days : []
-                        property var rowBars: (modelData && modelData.bars) ? modelData.bars : []
-                        property real colWidth: width / 7
+                            property var rowDays: (modelData && modelData.days) ? modelData.days : []
+                            property var rowBars: (modelData && modelData.bars) ? modelData.bars : []
+                            property real colWidth: width / 7
 
-                        Row {
-                            anchors.fill: parent
-                            Repeater {
-                                model: weekRowItem.rowDays
-
-                                Rectangle {
-                                    id: dayCell
-                                    width: weekRowItem.colWidth
-                                    height: weekRowItem.height
-                                    color: "#FFFFFF"
-                                    border.color: "#E8EAED"
-                                    border.width: 0.5
-
-                                    property var dObj: (modelData && modelData.dateObj) ? modelData.dateObj : null
-                                    property int dNum: (modelData && modelData.dayNum) ? Number(modelData.dayNum) : 0
-                                    property bool dSelected: modelData ? Boolean(modelData.isSelected) : false
-                                    property bool dToday: modelData ? Boolean(modelData.isToday) : false
-                                    property bool dInMonth: modelData ? Boolean(modelData.inMonth) : true
+                            Row {
+                                anchors.fill: parent
+                                Repeater {
+                                    model: weekRowItem.rowDays
 
                                     Rectangle {
-                                        width: 24
-                                        height: 24
-                                        radius: 12
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        anchors.top: parent.top
-                                        anchors.topMargin: 3
-                                        color: dayCell.dSelected ? BrandTheme.accent
-                                             : dayCell.dToday ? BrandTheme.subtleSurface : "transparent"
+                                        id: dayCell
+                                        width: weekRowItem.colWidth
+                                        height: weekRowItem.height
+                                        color: "#FFFFFF"
+                                        border.color: "#E8EAED"
+                                        border.width: 0.5
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: dayCell.dNum > 0 ? dayCell.dNum : ""
-                                            font.pixelSize: 12
-                                            font.bold: dayCell.dSelected || dayCell.dToday
-                                            color: dayCell.dSelected ? "#FFFFFF"
-                                                 : !dayCell.dInMonth ? "#9AA0A6" : "#202124"
+                                        property var dObj: (modelData && modelData.dateObj) ? modelData.dateObj : null
+                                        property int dNum: (modelData && modelData.dayNum) ? Number(modelData.dayNum) : 0
+                                        property bool dSelected: modelData ? Boolean(modelData.isSelected) : false
+                                        property bool dToday: modelData ? Boolean(modelData.isToday) : false
+                                        property bool dInMonth: modelData ? Boolean(modelData.inMonth) : true
+
+                                        Rectangle {
+                                            width: 24
+                                            height: 24
+                                            radius: 12
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.top: parent.top
+                                            anchors.topMargin: 3
+                                            color: dayCell.dSelected ? BrandTheme.accent
+                                                 : dayCell.dToday ? BrandTheme.subtleSurface : "transparent"
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: dayCell.dNum > 0 ? dayCell.dNum : ""
+                                                font.pixelSize: 12
+                                                font.bold: dayCell.dSelected || dayCell.dToday
+                                                color: dayCell.dSelected ? "#FFFFFF"
+                                                     : !dayCell.dInMonth ? "#9AA0A6" : "#202124"
+                                            }
                                         }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                if (!dayCell.dObj) return
+                                                root.selectedDate = dayCell.dObj
+                                                rebuildViews()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Repeater {
+                                model: weekRowItem.rowBars
+
+                                Rectangle {
+                                    id: spanBar
+                                    property int sCol: modelData ? Number(modelData.startCol) : 0
+                                    property int sSpan: modelData ? Number(modelData.spanCols) : 1
+                                    property int sLane: modelData ? Number(modelData.lane) : 0
+                                    property string bTitle: (modelData && modelData.title) ? modelData.title : "Event"
+                                    property string bUrl: (modelData && modelData.url) ? modelData.url : ""
+                                    property string bColor: BrandTheme.colorForTitle(spanBar.bTitle, modelData ? modelData.color : undefined)
+
+                                    visible: sLane < 2
+                                    x: sCol * weekRowItem.colWidth + 2
+                                    y: 29 + sLane * 18
+                                    width: Math.max(12, sSpan * weekRowItem.colWidth - 4)
+                                    height: 15
+                                    radius: 3
+                                    color: bColor
+
+                                    Text {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 4
+                                        anchors.rightMargin: 4
+                                        text: spanBar.bTitle
+                                        color: "#FFFFFF"
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
                                     }
 
                                     MouseArea {
                                         anchors.fill: parent
-                                        onClicked: {
-                                            if (!dayCell.dObj) return
-                                            root.selectedDate = dayCell.dObj
-                                            rebuildViews()
-                                        }
+                                        onClicked: root.openEventRequested(spanBar.bTitle, spanBar.bUrl)
                                     }
                                 }
                             }
                         }
-
-                        Repeater {
-                            model: weekRowItem.rowBars
-
-                            Rectangle {
-                                id: spanBar
-                                property int sCol: modelData ? Number(modelData.startCol) : 0
-                                property int sSpan: modelData ? Number(modelData.spanCols) : 1
-                                property int sLane: modelData ? Number(modelData.lane) : 0
-                                property string bTitle: (modelData && modelData.title) ? modelData.title : "Event"
-                                property string bUrl: (modelData && modelData.url) ? modelData.url : ""
-                                property string bColor: BrandTheme.colorForTitle(spanBar.bTitle, modelData ? modelData.color : undefined)
-
-                                visible: sLane < 2
-                                x: sCol * weekRowItem.colWidth + 2
-                                y: 29 + sLane * 18
-                                width: Math.max(12, sSpan * weekRowItem.colWidth - 4)
-                                height: 15
-                                radius: 3
-                                color: bColor
-
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 4
-                                    anchors.rightMargin: 4
-                                    text: spanBar.bTitle
-                                    color: "#FFFFFF"
-                                    font.pixelSize: 9
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: root.openEventRequested(spanBar.bTitle, spanBar.bUrl)
-                                }
-                            }
-                        }
                     }
+                }
+            }
+        }
+
+        DragHandler {
+            id: gridPullHandler
+            target: null
+            acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Mouse
+            xAxis.enabled: false
+            yAxis.enabled: true
+
+            onActiveChanged: {
+                carouselContainer.gridDragging = active
+                if (!active) {
+                    carouselContainer.gridPullDistance = 0
+                }
+            }
+
+            onTranslationChanged: {
+                if (!active) return
+                if (translation.y > 0 && Math.abs(translation.y) > Math.abs(translation.x) * 1.35) {
+                    carouselContainer.gridPullDistance = translation.y
+                } else {
+                    carouselContainer.gridPullDistance = 0
+                }
+            }
+        }
+
+        PullToRefresh {
+            refreshing: root.api ? root.api.busy : false
+            externalPullDistance: carouselContainer.gridPullDistance
+            externalDragging: carouselContainer.gridDragging
+            onRefreshRequested: {
+                if (root.api) {
+                    root.api.fetchEventsIcs(true)
                 }
             }
         }
@@ -403,6 +446,16 @@ ColumnLayout {
                 spacing: 6
                 clip: true
                 model: root.selectedDayEvents
+
+                PullToRefresh {
+                    flickable: dayAgendaList
+                    refreshing: root.api ? root.api.busy : false
+                    onRefreshRequested: {
+                        if (root.api) {
+                            root.api.fetchEventsIcs(true)
+                        }
+                    }
+                }
 
                 delegate: EventAgendaRow {
                     width: dayAgendaList.width

@@ -15,6 +15,8 @@ ColumnLayout {
     property string activeTopicUrl: ""
     property string activeTopicTitle: ""
 
+    property bool scrollToBottomOnNextLoad: true
+
     readonly property bool canGoBack: activeForumUrl.length > 0 || activeTopicUrl.length > 0
     readonly property string headerTitle: activeTopicTitle.length > 0 ? activeTopicTitle
                                         : activeForumTitle.length > 0 ? activeForumTitle
@@ -48,11 +50,20 @@ ColumnLayout {
 
     // Level 0: Forum folders
     ListView {
+        id: forumsList
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: root.activeForumUrl.length === 0
         clip: true
         model: root.api.forums
+
+        PullToRefresh {
+            flickable: forumsList
+            refreshing: root.api ? root.api.busy : false
+            onRefreshRequested: {
+                if (root.api) root.api.fetchForums(true)
+            }
+        }
 
         delegate: ItemDelegate {
             width: parent.width
@@ -80,11 +91,22 @@ ColumnLayout {
 
     // Level 1: Topics inside selected forum
     ListView {
+        id: topicsList
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: root.activeForumUrl.length > 0 && root.activeTopicUrl.length === 0
         clip: true
         model: root.api.forumTopics
+
+        PullToRefresh {
+            flickable: topicsList
+            refreshing: root.api ? root.api.busy : false
+            onRefreshRequested: {
+                if (root.api) {
+                    root.api.fetchForumTopics(root.activeForumId || root.activeForumUrl)
+                }
+            }
+        }
 
         delegate: ItemDelegate {
             width: parent.width
@@ -162,15 +184,22 @@ ColumnLayout {
 
         Connections {
             target: root.api
-            function onTopicPostsChanged()
-{
-                Qt.callLater(function()
-{
-                    if (chatList.count > 0)
-{
+            function onTopicPostsChanged() {
+                Qt.callLater(function() {
+                    if (chatList.count > 0) {
                         chatList.positionViewAtEnd()
                     }
                 })
+            }
+        }
+
+        PullToRefresh {
+            flickable: chatList
+            refreshing: root.api ? root.api.busy : false
+            onRefreshRequested: {
+                if (root.api && root.activeTopicUrl.length > 0) {
+                    root.api.fetchTopicPosts(root.activeTopicUrl)
+                }
             }
         }
 

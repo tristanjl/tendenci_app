@@ -136,6 +136,16 @@ Rectangle {
             clip: true
             model: root.displayEntries
 
+            PullToRefresh {
+                flickable: registrationsList
+                refreshing: root.api ? root.api.busy : false
+                onRefreshRequested: {
+                    if (root.api) {
+                        root.api.fetchRegistrations(true)
+                    }
+                }
+            }
+
             delegate: Loader {
                 width: registrationsList.width
                 sourceComponent: (modelData && modelData.isHeader) ? yearHeaderComponent : eventRowComponent
