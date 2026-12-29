@@ -17,65 +17,74 @@ ApplicationWindow {
     property var sessionCookies: []
     property bool pendingVaultLogin: false
 
-    function closeEventWebView()
-    {
+    property string lastRegisteredUsername: ""
+    property string authFeedbackMessage: ""
+    property bool authFeedbackIsError: false
+
+    function closeEventWebView() {
         win.activeEventUrl = ""
         win.activeEventTitle = ""
     }
 
-    function openEvent(title, url)
-    {
+    function openEvent(title, url) {
         win.activeEventTitle = title && title.length > 0 ? title : "Event"
         const targetUrl = url && url.length > 0 ? url : BrandTheme.eventsFallbackUrl
         eventWebViewItem.applyCookies()
-        if (win.activeEventUrl === targetUrl)
-        {
+        if (win.activeEventUrl === targetUrl) {
             eventWebView.reload()
         } else {
             win.activeEventUrl = targetUrl
         }
     }
 
-    function navigateBack()
-    {
-        if (win.activeEventUrl.length > 0)
-        {
+    function navigateBack() {
+        if (win.activeEventUrl.length > 0) {
             win.closeEventWebView()
-        } else if (win.activePage === "chat")
-        {
+        } else if (win.activePage === "chat") {
             chatPage.goBack()
         }
     }
 
-    function selectPage(page)
-    {
+    function selectPage(page) {
         win.closeEventWebView()
         win.activePage = page
         navDrawer.close()
-        if (page === "chat")
-        {
+        if (page === "chat") {
             api.fetchForums()
-        }
-        else if (page === "registrations")
-        {
+        } else if (page === "registrations") {
             api.fetchRegistrations()
         }
     }
 
-    function triggerLogin()
-    {
-        if (!api.busy)
-        {
+    function triggerLogin() {
+        if (!api.busy) {
+            win.authFeedbackMessage = ""
             win.pendingVaultLogin = false
             passwordInput.focus = false
             api.login(usernameInput.text, passwordInput.text)
         }
     }
 
-    onClosing: function(closeEvent)
-    {
-        if (api.loggedIn && (win.activeEventUrl.length > 0 || (win.activePage === "chat" && chatPage.canGoBack)))
-        {
+    function openForgotPasswordDialog() {
+        win.authFeedbackMessage = ""
+        resetEmailInput.text = usernameInput.text.trim()
+        api.fetchResetCaptcha()
+        forgotPasswordDialog.open()
+    }
+
+    function openRegisterDialog() {
+        win.authFeedbackMessage = ""
+        regUsernameInput.text = ""
+        regEmailInput.text = ""
+        regPasswordInput.text = ""
+        regPasswordConfirmInput.text = ""
+        acceptTermsCheckBox.checked = false
+        api.fetchRegisterCaptcha()
+        registerDialog.open()
+    }
+
+    onClosing: function(closeEvent) {
+        if (api.loggedIn && (win.activeEventUrl.length > 0 || (win.activePage === "chat" && chatPage.canGoBack))) {
             closeEvent.accepted = false
             win.navigateBack()
         }
@@ -84,15 +93,14 @@ ApplicationWindow {
     ApiClient {
         id: api
         baseUrl: BrandTheme.baseUrl
-        onLoggedInChanged: function(loggedIn, cookies)
-        {
-            if (loggedIn)
-            {
+
+        onLoggedInChanged: function(loggedIn, cookies) {
+            if (loggedIn) {
+                win.authFeedbackMessage = ""
                 win.sessionCookies = cookies || []
                 eventWebViewItem.applyCookies()
                 api.fetchEventsIcs()
-                if (!win.pendingVaultLogin)
-                {
+                if (!win.pendingVaultLogin) {
                     credentialVault.saveCredentials(BrandTheme.appName, usernameInput.text, passwordInput.text)
                 }
             } else {
@@ -104,7 +112,31 @@ ApplicationWindow {
             }
             win.pendingVaultLogin = false
         }
+
         onEventsChanged: eventsPage.rebuildViews()
+
+        onRegistrationFinished: function(success, message) {
+            win.authFeedbackIsError = !success
+            win.authFeedbackMessage = message
+            if (success) {
+                if (win.lastRegisteredUsername.length > 0) {
+                    usernameInput.text = win.lastRegisteredUsername
+                    passwordInput.text = ""
+                    registerDialog.close()
+                }
+                else {
+                    registerCaptchaInput.text = ""
+                }
+            }
+        }
+
+        onPasswordResetFinished: function(success, message) {
+            win.authFeedbackIsError = !success
+            win.authFeedbackMessage = message
+            if (success) {
+                forgotPasswordDialog.close()
+            }
+        }
     }
 
     CredentialVault {
@@ -310,7 +342,7 @@ ApplicationWindow {
 
             TextField {
                 id: usernameInput
-                placeholderText: "Username or Email"
+                placeholderText: "Username"
                 Layout.fillWidth: true
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 EnterKey.type: Qt.EnterKeyNext
@@ -338,19 +370,281 @@ ApplicationWindow {
                 onClicked: win.triggerLogin()
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+
+                ToolButton {
+                    text: qsTr("Forgot my password?")
+                    enabled: !api.busy
+                    onClicked: win.openForgotPasswordDialog()
+                }
+
+                Item { Layout.fillWidth: true }
+
+                ToolButton {
+                    text: qsTr("Create Account")
+                    enabled: !api.busy
+                    onClicked: win.openRegisterDialog()
+                }
+            }
+
             Label {
-                text: api.statusMessage
+                text: win.authFeedbackMessage.length > 0 ? win.authFeedbackMessage : api.statusMessage
                 font.pixelSize: 12
-                color: "#D93025"
-                visible: api.statusMessage.length > 0
+                color: win.authFeedbackMessage.length > 0 && !win.authFeedbackIsError
+                       ? "#1E8E3E"
+                       : BrandTheme.errorText
+                visible: text.length > 0
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
         }
+
         Component.onCompleted: {
-            if (!api.loggedIn && credentialVault.hasSavedCredentials)
-            {
+            if (!api.loggedIn && credentialVault.hasSavedCredentials) {
                 credentialVault.tryAutoUnlockOnce(BrandTheme.appName)
+            }
+        }
+    }
+
+    // Direct "Forgot my password?" Dialog (no WebView)
+    Dialog {
+        id: forgotPasswordDialog
+        title: qsTr("Reset Password")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(win.width - 36, 380)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Label {
+                text: qsTr("Enter the email address associated with your %1 account.").arg(BrandTheme.siteHost)
+                font.pixelSize: 13
+                color: BrandTheme.mutedInk
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            TextField {
+                id: resetEmailInput
+                placeholderText: qsTr("Email")
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
+                onAccepted: forgotPasswordDialog.accept()
+            }
+
+            Image {
+                source: api.resetCaptchaUrl;
+                cache: false;
+                fillMode: Image.PreserveAspectFit;
+                Layout.preferredHeight: 48;
+                Layout.fillWidth: true
+            }
+
+            ToolButton {
+                text: qsTr("Refresh");
+                enabled: !api.busy;
+                onClicked: api.fetchResetCaptcha()
+            }
+
+            TextField {
+                id: resetCaptchaInput;
+                placeholderText: qsTr("Type the letters in the image");
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            }
+
+            Label {
+                text: win.authFeedbackMessage
+                font.pixelSize: 12
+                color: win.authFeedbackIsError ? BrandTheme.errorText : "#1E8E3E"
+                visible: win.authFeedbackMessage.length > 0
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+
+        onAccepted: {
+            if (!api.busy) {
+                api.requestPasswordReset(resetEmailInput.text, resetCaptchaInput.text)
+            }
+        }
+    }
+
+    // Direct Registration + Terms of Service Dialog (no WebView)
+    Dialog {
+        id: registerDialog
+        title: qsTr("Create Account")
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(win.width - 36, 380)
+
+        footer: RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+
+            Button {
+                text: qsTr("Cancel")
+                enabled: !api.busy
+                onClicked: registerDialog.close()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Button {
+                text: api.busy ? qsTr("Registering...") : qsTr("Register")
+                enabled: !api.busy && acceptTermsCheckBox.checked
+                onClicked: {
+                    win.authFeedbackMessage = ""
+                    win.lastRegisteredUsername = regUsernameInput.text.trim()
+                    api.registerAccount(
+                        regUsernameInput.text,
+                        regFirstNameInput.text,
+                        regLastNameInput.text,
+                        regEmailInput.text,
+                        regEmailConfirmInput.text,
+                        regPasswordInput.text,
+                        regPasswordConfirmInput.text,
+                        acceptTermsCheckBox.checked,
+                        registerCaptchaInput.text
+                    )
+                }
+            }
+        }
+
+        contentItem: ScrollView {
+            implicitHeight: Math.min(win.height * 0.65, 460)
+            clip: true
+
+            ColumnLayout {
+                width: registerDialog.availableWidth
+                spacing: 10
+
+                TextField {
+                    id: regUsernameInput
+                    placeholderText: qsTr("Username")
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                }
+
+                TextField {
+                    id: regFirstNameInput
+                    placeholderText: qsTr("First Name")
+                    Layout.fillWidth: true
+                }
+
+                TextField {
+                    id: regLastNameInput
+                    placeholderText: qsTr("Last Name")
+                    Layout.fillWidth: true
+                }
+
+                TextField {
+                    id: regEmailInput
+                    placeholderText: qsTr("Email")
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
+                }
+
+                TextField {
+                    id: regEmailConfirmInput
+                    placeholderText: qsTr("Confirm Email")
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
+                }
+
+                TextField {
+                    id: regPasswordInput
+                    placeholderText: qsTr("Password")
+                    echoMode: TextInput.Password
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhSensitiveData
+                }
+
+                TextField {
+                    id: regPasswordConfirmInput
+                    placeholderText: qsTr("Confirm Password")
+                    echoMode: TextInput.Password
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhSensitiveData
+                }
+
+                Frame {
+                    Layout.fillWidth: true
+                    padding: 10
+                    background: Rectangle {
+                        color: BrandTheme.subtleSurface
+                        border.color: BrandTheme.border
+                        radius: 4
+                    }
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 6
+
+                        Label {
+                            text: qsTr("Terms of Service")
+                            font.bold: true
+                            font.pixelSize: 13
+                        }
+
+                        Label {
+                            text: qsTr("By registering an account on %1, you agree to follow community guidelines, provide accurate registration details, and comply with applicable site policies.").arg(BrandTheme.siteHost)
+                            font.pixelSize: 12
+                            color: BrandTheme.mutedInk
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        Label {
+                            text: qsTr("Open full Terms of Service in browser")
+                            font.pixelSize: 12
+                            color: BrandTheme.primary
+                            font.underline: true
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Qt.openUrlExternally(BrandTheme.baseUrl + "/terms/")
+                            }
+                        }
+                    }
+                }
+
+                CheckBox {
+                    id: acceptTermsCheckBox
+                    text: qsTr("I agree to the Terms of Service")
+                    Layout.fillWidth: true
+                }
+
+                Image {
+                    source: api.registerCaptchaUrl;
+                    cache: false;
+                    fillMode: Image.PreserveAspectFit;
+                    Layout.preferredHeight: 48;
+                    Layout.fillWidth: true
+                }
+
+                ToolButton {
+                    text: qsTr("Refresh");
+                    enabled: !api.busy;
+                    onClicked: api.fetchRegisterCaptcha()
+                }
+
+                TextField {
+                    id: registerCaptchaInput;
+                    placeholderText: qsTr("Type the letters in the image");
+                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                }
+
+                Label {
+                    text: win.authFeedbackMessage
+                    font.pixelSize: 12
+                    color: win.authFeedbackIsError ? BrandTheme.errorText : "#1E8E3E"
+                    visible: win.authFeedbackMessage.length > 0
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
             }
         }
     }
@@ -362,27 +656,22 @@ ApplicationWindow {
         visible: api.loggedIn && win.activeEventUrl.length > 0
         focus: visible
 
-        Keys.onBackPressed: function(event)
-        {
+        Keys.onBackPressed: function(event) {
             event.accepted = true
             win.closeEventWebView()
         }
 
-        function applyCookies()
-        {
+        function applyCookies() {
             if (!api.loggedIn || !win.sessionCookies) return
-            for (let i = 0; i < win.sessionCookies.length; i++)
-            {
+            for (let i = 0; i < win.sessionCookies.length; i++) {
                 const c = win.sessionCookies[i]
-                if (c && c.name)
-                {
+                if (c && c.name) {
                     eventWebView.setCookie(c.domain || BrandTheme.siteHost, c.name, c.value || "")
                 }
             }
         }
 
-        function clearCookies()
-        {
+        function clearCookies() {
             eventWebView.deleteAllCookies()
         }
 
@@ -390,10 +679,8 @@ ApplicationWindow {
             id: eventWebView
             anchors.fill: parent
             url: win.activeEventUrl
-            onLoadingChanged: function(loadRequest)
-            {
-                if (loadRequest.status === WebView.LoadStartedStatus)
-                {
+            onLoadingChanged: function(loadRequest) {
+                if (loadRequest.status === WebView.LoadStartedStatus) {
                     eventWebViewItem.applyCookies()
                 }
             }
@@ -405,8 +692,7 @@ ApplicationWindow {
         anchors.fill: parent
         visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "events"
         api: api
-        onOpenEventRequested: function(title, url)
-        { win.openEvent(title, url) }
+        onOpenEventRequested: function(title, url) { win.openEvent(title, url) }
     }
 
     ChatPage {
@@ -414,8 +700,7 @@ ApplicationWindow {
         anchors.fill: parent
         visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "chat"
         api: api
-        onOpenWebViewRequested: function(title, url)
-        { win.openEvent(title, url) }
+        onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
     }
 
     RegistrationsPage {
@@ -423,14 +708,12 @@ ApplicationWindow {
         anchors.fill: parent
         visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "registrations"
         api: api
-        onOpenWebViewRequested: function(title, url)
-        { win.openEvent(title, url) }
+        onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
     }
 
     Connections {
         target: credentialVault
-        function onCredentialsUnlocked(username, password)
-        {
+        function onCredentialsUnlocked(username, password) {
             win.pendingVaultLogin = true
             usernameInput.text = username
             passwordInput.text = password

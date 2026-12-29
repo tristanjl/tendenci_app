@@ -16,6 +16,50 @@
 
 namespace {
 
+QString extractCsrfFromHtml(const QByteArray &html)
+{
+    static const QRegularExpression re(
+        QStringLiteral("name=[\"']csrfmiddlewaretoken[\"'][^>]*value=[\"']([^\"']+)[\"']"));
+    const QRegularExpressionMatch match = re.match(QString::fromUtf8(html));
+    return match.hasMatch() ? match.captured(1) : QString();
+}
+
+QString extractFormErrorSummary(const QString &html)
+{
+    static const QRegularExpression re(
+        QStringLiteral("<ul[^>]*class=[\"'][^\"']*errorlist[^\"']*[\"'][^>]*>(.*?)</ul>"),
+        QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = re.match(html);
+    if (!match.hasMatch()) return {};
+
+    QString text = match.captured(1);
+    text.remove(QRegularExpression(QStringLiteral("<[^>]+>")));
+    return text.simplified();
+}
+
+QString extractInputValueByName(const QString &html, const QString &fieldName)
+{
+    const QString pattern = QStringLiteral(
+                                "<input[^>]*name=[\"']%1[\"'][^>]*value=[\"']([^\"']*)[\"']|"
+                                "<input[^>]*value=[\"']([^\"']*)[\"'][^>]*name=[\"']%1[\"']")
+                                .arg(QRegularExpression::escape(fieldName));
+    const QRegularExpression re(pattern, QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = re.match(html);
+    if (!match.hasMatch()) return {};
+    return !match.captured(1).isEmpty() ? match.captured(1) : match.captured(2);
+}
+
+QString extractCaptchaImageSrc(const QString &html)
+{
+    static const QRegularExpression re(
+        QStringLiteral("<img[^>]*class=[\"'][^\"']*captcha[^\"']*[\"'][^>]*src=[\"']([^\"']+)[\"']|"
+                       "<img[^>]*src=[\"']([^\"']+)[\"'][^>]*class=[\"'][^\"']*captcha[^\"']*[\"']"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = re.match(html);
+    if (!match.hasMatch()) return {};
+    return !match.captured(1).isEmpty() ? match.captured(1) : match.captured(2);
+}
+
 QString unescapeIcsText(QString text)
 {
     text.replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
@@ -456,6 +500,189 @@ void ApiClient::logout()
     setStatus(QStringLiteral("Signed out."));
 }
 
+void ApiClient::registerAccount(const QString &username, const QString &firstName, const QString &lastName, const QString &email, const QString &emailConfirm, const QString &password, const QString &passwordConfirm, bool acceptedTerms, const QString &captchaSolution)
+{
+    const QString u = username.trimmed();
+    const QString fn = firstName.trimmed();
+    const QString ln = lastName.trimmed();
+    const QString e0 = email.trimmed();
+    const QString e1 = emailConfirm.trimmed();
+    const QString cSol = captchaSolution.trimmed();
+
+    if (!acceptedTerms)
+    {
+        const QString msg = QStringLiteral("You must agree to the Terms of Service before registering.");
+        setStatus(msg);
+        emit registrationFinished(false, msg);
+        return;
+    }
+    if (u.isEmpty() || fn.isEmpty() || ln.isEmpty() || e0.isEmpty() || e1.isEmpty()
+        || password.isEmpty() || passwordConfirm.isEmpty() || cSol.isEmpty())
+    {
+        const QString msg = QStringLiteral("Please complete all required fields, including the captcha.");
+        setStatus(msg);
+        emit registrationFinished(false, msg);
+        return;
+    }
+    if (e0.compare(e1, Qt::CaseInsensitive) != 0)
+    {
+        const QString msg = QStringLiteral("Email addresses do not match.");
+        setStatus(msg);
+        emit registrationFinished(false, msg);
+        return;
+    }
+    if (password != passwordConfirm)
+    {
+        const QString msg = QStringLiteral("Passwords do not match.");
+        setStatus(msg);
+        emit registrationFinished(false, msg);
+        return;
+    }
+
+    setBusy(true);
+    setStatus(QStringLiteral("Creating account..."));
+
+    const QUrl registerUrl = m_baseUrl.resolved(QUrl(QString::fromLatin1(kRegisterPath)));
+    const QString token = csrfToken().isEmpty() ? m_registerCsrfToken : csrfToken();
+
+    QUrlQuery formData;
+    formData.addQueryItem(QStringLiteral("username"), u);
+    formData.addQueryItem(QStringLiteral("first_name"), fn);
+    formData.addQueryItem(QStringLiteral("last_name"), ln);
+    formData.addQueryItem(QStringLiteral("email_0"), e0);
+    formData.addQueryItem(QStringLiteral("email_1"), e1);
+    formData.addQueryItem(QStringLiteral("password1"), password);
+    formData.addQueryItem(QStringLiteral("password2"), passwordConfirm);
+    formData.addQueryItem(QStringLiteral("captcha_0"), m_registerCaptchaKey);
+    formData.addQueryItem(QStringLiteral("captcha_1"), cSol);
+    if (!token.isEmpty())
+    {
+        formData.addQueryItem(QStringLiteral("csrfmiddlewaretoken"), token);
+    }
+
+    QNetworkRequest postReq(registerUrl);
+    postReq.setHeader(QNetworkRequest::ContentTypeHeader,
+                      QStringLiteral("application/x-www-form-urlencoded"));
+    postReq.setRawHeader("Referer", registerUrl.toString().toUtf8());
+    if (!token.isEmpty())
+    {
+        postReq.setRawHeader("X-CSRFToken", token.toUtf8());
+    }
+
+    QNetworkReply *postReply = m_nam.post(postReq, formData.toString(QUrl::FullyEncoded).toUtf8());
+    connect(postReply, &QNetworkReply::finished, this, [this, postReply]() {
+        const QByteArray body = postReply->readAll();
+        const int status = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString htmlBody = QString::fromUtf8(body);
+        const QString errSummary = extractFormErrorSummary(htmlBody);
+        const bool stillOnRegister =
+            postReply->url().path().contains(QStringLiteral("/register"), Qt::CaseInsensitive)
+            || htmlBody.contains(QStringLiteral("t-accounts-registration-form"), Qt::CaseInsensitive)
+            || !errSummary.isEmpty();
+        postReply->deleteLater();
+        setBusy(false);
+
+        if (status >= 200 && status < 400 && !stillOnRegister)
+        {
+            const QString msg = QStringLiteral("Account created. Sign in or check your email to verify.");
+            setStatus(msg);
+            emit registrationFinished(true, msg);
+        }
+        else
+        {
+            const QString msg = !errSummary.isEmpty()
+            ? errSummary
+            : QStringLiteral("Registration rejected (HTTP %1).").arg(status);
+            setStatus(msg);
+            emit registrationFinished(false, msg);
+            fetchRegisterCaptcha(); // captcha_0 is single-use once attempted
+        }
+    });
+}
+
+void ApiClient::requestPasswordReset(const QString &email, const QString &captchaSolution)
+{
+    const QString trimmed = email.trimmed();
+    if (trimmed.isEmpty())
+    {
+        const QString msg = QStringLiteral("Enter your email to reset your password.");
+        setStatus(msg);
+        emit passwordResetFinished(false, msg);
+        return;
+    }
+
+    setBusy(true);
+    setStatus(QStringLiteral("Requesting password reset..."));
+
+    const QUrl resetUrl = m_baseUrl.resolved(QUrl(QString::fromLatin1(kPasswordResetPath)));
+    QNetworkRequest getReq(resetUrl);
+    getReq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("TendenciClient/1.0"));
+
+    QNetworkReply *getReply = m_nam.get(getReq);
+    connect(getReply, &QNetworkReply::finished, this, [this, getReply, resetUrl, trimmed, captchaSolution]() {
+        const QByteArray html = getReply->readAll();
+        const int getStatus = getReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        getReply->deleteLater();
+
+        if (getStatus < 200 || getStatus >= 400)
+        {
+            setBusy(false);
+            const QString msg = QStringLiteral("Could not reach password reset page (HTTP %1).").arg(getStatus);
+            setStatus(msg);
+            emit passwordResetFinished(false, msg);
+            return;
+        }
+
+        QString token = csrfToken();
+        if (token.isEmpty())
+        {
+            token = extractCsrfFromHtml(html);
+        }
+
+        QUrlQuery formData;
+        formData.addQueryItem(QStringLiteral("email"), trimmed);
+        formData.addQueryItem(QStringLiteral("captcha_0"), m_resetCaptchaKey);
+        formData.addQueryItem(QStringLiteral("captcha_1"), captchaSolution.trimmed());
+        if (!token.isEmpty())
+        {
+            formData.addQueryItem(QStringLiteral("csrfmiddlewaretoken"), token);
+        }
+
+        QNetworkRequest postReq(resetUrl);
+        postReq.setHeader(QNetworkRequest::ContentTypeHeader,
+                          QStringLiteral("application/x-www-form-urlencoded"));
+        postReq.setRawHeader("Referer", resetUrl.toString().toUtf8());
+        if (!token.isEmpty())
+        {
+            postReq.setRawHeader("X-CSRFToken", token.toUtf8());
+        }
+
+        QNetworkReply *postReply = m_nam.post(postReq, formData.toString(QUrl::FullyEncoded).toUtf8());
+        connect(postReply, &QNetworkReply::finished, this, [this, postReply]() {
+            const int status = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QString body = QString::fromUtf8(postReply->readAll());
+            const QString errSummary = extractFormErrorSummary(body);
+            postReply->deleteLater();
+            setBusy(false);
+
+            if (status >= 200 && status < 400 && errSummary.isEmpty())
+            {
+                const QString msg = QStringLiteral("If an account matches, a password reset email has been sent.");
+                setStatus(msg);
+                emit passwordResetFinished(true, msg);
+            }
+            else
+            {
+                const QString msg = !errSummary.isEmpty()
+                ? errSummary
+                : QStringLiteral("Password reset failed (HTTP %1).").arg(status);
+                setStatus(msg);
+                emit passwordResetFinished(false, msg);
+            }
+        });
+    });
+}
+
 void ApiClient::fetchEventsIcs(bool force)
 {
     if (!m_loggedIn)
@@ -747,6 +974,141 @@ void ApiClient::createTopicPost(const QString &topicId, const QString &body)
                               QStringLiteral("Post rejected (HTTP %1). Check form field name."),
                               multiPart,
                               [this, trimmedTopicId]() { fetchTopicPosts(trimmedTopicId); });
+}
+
+void ApiClient::fetchResetCaptcha()
+{
+    setBusy(true);
+    setStatus(QStringLiteral("Loading password reset captcha..."));
+
+    const QUrl resetUrl = m_baseUrl.resolved(QUrl(QString::fromLatin1(kPasswordResetPath)));
+    QNetworkRequest getReq(resetUrl);
+    getReq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("TendenciClient/1.0"));
+
+    QNetworkReply *reply = m_nam.get(getReq);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, resetUrl]() {
+        const QByteArray htmlBytes = reply->readAll();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        reply->deleteLater();
+
+        if (status < 200 || status >= 400)
+        {
+            setBusy(false);
+            setStatus(QStringLiteral("Could not load reset form (HTTP %1).").arg(status));
+            return;
+        }
+
+        const QString html = QString::fromUtf8(htmlBytes);
+        m_resetCsrfToken = csrfToken();
+        if (m_resetCsrfToken.isEmpty())
+        {
+            m_resetCsrfToken = extractInputValueByName(html, QStringLiteral("csrfmiddlewaretoken"));
+        }
+
+        m_resetCaptchaKey = extractInputValueByName(html, QStringLiteral("captcha_0"));
+        const QString imgSrc = extractCaptchaImageSrc(html);
+        emit resetCaptchaChanged();
+
+        if (imgSrc.isEmpty())
+        {
+            setBusy(false);
+            setStatus(QStringLiteral("Captcha image not found on reset page."));
+            return;
+        }
+
+        const QUrl imgUrl = m_baseUrl.resolved(QUrl(imgSrc));
+        QNetworkRequest imgReq(imgUrl);
+        imgReq.setRawHeader("Referer", resetUrl.toString().toUtf8());
+
+        QNetworkReply *imgReply = m_nam.get(imgReq);
+        connect(imgReply, &QNetworkReply::finished, this, [this, imgReply]() {
+            const QByteArray bytes = imgReply->readAll();
+            const int imgStatus = imgReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QString contentType = imgReply->header(QNetworkRequest::ContentTypeHeader).toString();
+            imgReply->deleteLater();
+            setBusy(false);
+
+            if (imgStatus < 200 || imgStatus >= 400 || bytes.isEmpty())
+            {
+                setStatus(QStringLiteral("Failed to download captcha image (HTTP %1).").arg(imgStatus));
+                return;
+            }
+
+            const QString mime = contentType.isEmpty() ? QStringLiteral("image/png") : contentType.section(QLatin1Char(';'), 0, 0).trimmed();
+            m_resetCaptchaUrl = QStringLiteral("data:%1;base64,%2")
+                                        .arg(mime, QString::fromLatin1(bytes.toBase64()));
+            emit resetCaptchaChanged();
+            setStatus(QString());
+        });
+    });
+}
+
+
+void ApiClient::fetchRegisterCaptcha()
+{
+    setBusy(true);
+    setStatus(QStringLiteral("Loading register account captcha..."));
+
+    const QUrl registerUrl = m_baseUrl.resolved(QUrl(QString::fromLatin1(kRegisterPath)));
+    QNetworkRequest getReq(registerUrl);
+    getReq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("TendenciClient/1.0"));
+
+    QNetworkReply *reply = m_nam.get(getReq);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, registerUrl]() {
+        const QByteArray htmlBytes = reply->readAll();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        reply->deleteLater();
+
+        if (status < 200 || status >= 400)
+        {
+            setBusy(false);
+            setStatus(QStringLiteral("Could not load register form (HTTP %1).").arg(status));
+            return;
+        }
+
+        const QString html = QString::fromUtf8(htmlBytes);
+        m_registerCsrfToken = csrfToken();
+        if (m_registerCsrfToken.isEmpty())
+        {
+            m_registerCsrfToken = extractInputValueByName(html, QStringLiteral("csrfmiddlewaretoken"));
+        }
+
+        m_registerCaptchaKey = extractInputValueByName(html, QStringLiteral("captcha_0"));
+        const QString imgSrc = extractCaptchaImageSrc(html);
+        emit registerCaptchaChanged();
+
+        if (imgSrc.isEmpty())
+        {
+            setBusy(false);
+            setStatus(QStringLiteral("Captcha image not found on register page."));
+            return;
+        }
+
+        const QUrl imgUrl = m_baseUrl.resolved(QUrl(imgSrc));
+        QNetworkRequest imgReq(imgUrl);
+        imgReq.setRawHeader("Referer", registerUrl.toString().toUtf8());
+
+        QNetworkReply *imgReply = m_nam.get(imgReq);
+        connect(imgReply, &QNetworkReply::finished, this, [this, imgReply]() {
+            const QByteArray bytes = imgReply->readAll();
+            const int imgStatus = imgReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QString contentType = imgReply->header(QNetworkRequest::ContentTypeHeader).toString();
+            imgReply->deleteLater();
+            setBusy(false);
+
+            if (imgStatus < 200 || imgStatus >= 400 || bytes.isEmpty())
+            {
+                setStatus(QStringLiteral("Failed to download captcha image (HTTP %1).").arg(imgStatus));
+                return;
+            }
+
+            const QString mime = contentType.isEmpty() ? QStringLiteral("image/png") : contentType.section(QLatin1Char(';'), 0, 0).trimmed();
+            m_registerCaptchaUrl = QStringLiteral("data:%1;base64,%2")
+                                    .arg(mime, QString::fromLatin1(bytes.toBase64()));
+            emit registerCaptchaChanged();
+            setStatus(QString());
+        });
+    });
 }
 
 void ApiClient::createForumTopic(const QString &forumKey, const QString &name, const QString &body)

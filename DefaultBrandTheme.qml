@@ -7,6 +7,9 @@ QtObject {
     readonly property string baseUrl: "https://" + siteHost
     readonly property string eventsFallbackUrl: baseUrl + "/events/"
     readonly property string registrationsFallbackUrl: baseUrl + "/events/my-registrations/"
+    readonly property string registerUrl: baseUrl + "/accounts/register/"
+    readonly property string passwordResetUrl: baseUrl + "/accounts/password/reset/"
+    readonly property string termsUrl: baseUrl + "/terms/"
 
     // Brand palette + neutrals
     readonly property color primary: "#FFFFFF"      // Magenta (drawer header, active accents, Social)

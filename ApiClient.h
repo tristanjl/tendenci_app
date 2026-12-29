@@ -24,6 +24,11 @@ class ApiClient : public QObject
     Q_PROPERTY(QVariantList topicPosts READ topicPosts NOTIFY topicPostsChanged)
     Q_PROPERTY(QVariantList registrations READ registrations NOTIFY registrationsChanged)
 
+    Q_PROPERTY(QString registerCaptchaUrl READ registerCaptchaUrl NOTIFY registerCaptchaChanged)
+    Q_PROPERTY(QString registerCaptchaKey READ registerCaptchaKey NOTIFY registerCaptchaChanged)
+    Q_PROPERTY(QString resetCaptchaUrl READ resetCaptchaUrl NOTIFY resetCaptchaChanged)
+    Q_PROPERTY(QString resetCaptchaKey READ resetCaptchaKey NOTIFY resetCaptchaChanged)
+
 public:
     explicit ApiClient(QObject *parent = nullptr);
 
@@ -38,9 +43,15 @@ public:
     QVariantList topicPosts() const { return m_topicPosts; }
     QVariantList registrations() const { return m_registrations; }
     QString currentUsername() const { return m_currentUsername; }
+    QString registerCaptchaUrl() const { return m_registerCaptchaUrl; }
+    QString registerCaptchaKey() const { return m_registerCaptchaKey; }
+    QString resetCaptchaUrl() const { return m_resetCaptchaUrl; }
+    QString resetCaptchaKey() const { return m_resetCaptchaKey; }
 
     Q_INVOKABLE void login(const QString &username, const QString &password);
     Q_INVOKABLE void logout();
+    Q_INVOKABLE void registerAccount(const QString &username, const QString &firstName, const QString &lastName, const QString &email, const QString &emailConfirm, const QString &password, const QString &passwordConfirm, bool acceptedTerms, const QString &captchaSolution);
+    Q_INVOKABLE void requestPasswordReset(const QString &email, const QString &captchaSolution);
     Q_INVOKABLE void fetchEventsIcs(bool force = false);
     Q_INVOKABLE void fetchForums(bool force = false);
     Q_INVOKABLE void fetchForumTopics(const QString &forumKey);
@@ -48,11 +59,17 @@ public:
     Q_INVOKABLE void fetchRegistrations(bool force = false);
     Q_INVOKABLE void createTopicPost(const QString &topicId, const QString &body);
     Q_INVOKABLE void createForumTopic(const QString &forumKey, const QString &name, const QString &body);
+    Q_INVOKABLE void fetchRegisterCaptcha();
+    Q_INVOKABLE void fetchResetCaptcha();
 
 signals:
     void baseUrlChanged();
     void currentUsernameChanged();
     void loggedInChanged(bool loggedIn, const QVariantList &cookies);
+    void registerCaptchaChanged();
+    void resetCaptchaChanged();
+    void registrationFinished(bool success, const QString &message);
+    void passwordResetFinished(bool success, const QString &message);
     void busyChanged();
     void statusMessageChanged();
     void eventsChanged();
@@ -63,6 +80,8 @@ signals:
 
 private:
     static constexpr const char *kLoginPath = "/accounts/login/";
+    static constexpr const char *kRegisterPath = "/accounts/register/";
+    static constexpr const char *kPasswordResetPath = "/accounts/password/reset/";
     static constexpr const char *kIcsPath = "/events/ics";
     static constexpr const char *kForumsApiPath = "/json/forums/forums/";
     static constexpr const char *kForumTopicsApiPath = "/json/forums/topics/";
@@ -108,6 +127,12 @@ private:
     bool m_registrationsLoaded = false;
     QString m_currentUsername;
     QString m_statusMessage;
+    QString m_resetCsrfToken;
+    QString m_resetCaptchaUrl;
+    QString m_resetCaptchaKey;
+    QString m_registerCsrfToken;
+    QString m_registerCaptchaUrl;
+    QString m_registerCaptchaKey;
     QVariantList m_events;
     QVariantList m_forums;
     QVariantList m_forumTopics;
