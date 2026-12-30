@@ -1,2 +1,5 @@
 set(APP_NAME "Example" CACHE STRING "" FORCE)
 set(APP_DISPLAY_NAME "My Tendenci App" CACHE STRING "" FORCE)
+set(APP_BUNDLE_ID "com.example.app" CACHE STRING "iOS Bundle Identifier")
+set(APP_BUNDLE_VERSION "1" CACHE STRING "CFBundleVersion")
+set(APP_SHORT_VERSION "0.1" CACHE STRING "CFBundleShortVersionString")

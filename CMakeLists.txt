@@ -49,7 +49,7 @@ qt_add_qml_module(${APP_TARGET}
 )
 
 target_compile_definitions(${APP_TARGET} PRIVATE
-    APP_QML_URI="${APP_SLUG}"
+    APP_QML_URI="${APP_NAME}"
 )
 
 target_link_libraries(${APP_TARGET} PRIVATE
@@ -57,6 +57,29 @@ target_link_libraries(${APP_TARGET} PRIVATE
     Qt6::Network
     Qt6::WebView
 )
+
+if(IOS)
+    set(IOS_INFO_PLIST_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/ios/Info.plist")
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist.template"
+        "${IOS_INFO_PLIST_GENERATED}"
+        @ONLY
+    )
+
+    set_target_properties(${APP_TARGET} PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "${APP_DISPLAY_NAME}"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${APP_BUNDLE_ID}"
+        MACOSX_BUNDLE_INFO_PLIST "${IOS_INFO_PLIST_GENERATED}"
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${APP_BUNDLE_ID}"
+        XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
+    )
+
+    target_link_libraries(${APP_TARGET} PRIVATE
+        "-framework LocalAuthentication"
+        "-framework Security"
+    )
+endif()
 
 if(ANDROID)
     include(FetchContent)
