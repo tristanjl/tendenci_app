@@ -111,12 +111,10 @@ Item {
     onRefreshingChanged: {
         if (refreshing) {
             dismissAnim.stop()
-            spinStopAnim.stop()
             root.scale = 1.0
             wasRefreshing = true
         } else if (wasRefreshing) {
             wasRefreshing = false
-            spinStopAnim.stop()
             dismissAnim.restart()
         }
         spinnerCanvas.requestPaint()

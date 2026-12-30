@@ -11,22 +11,6 @@ Rectangle {
 
     property string filterMode: "current" // "current" | "past"
 
-    function todayIso()
-    {
-        const d = new Date()
-        const y = d.getFullYear()
-        const m = String(d.getMonth() + 1).padStart(2, "0")
-        const day = String(d.getDate()).padStart(2, "0")
-        return `${y}-${m}-${day}`
-    }
-
-    function normalizedEndDate(ev)
-    {
-        if (!ev) return ""
-        const raw = String(ev.endDate || ev.startDate || "").trim()
-        return raw.length >= 10 ? raw.slice(0, 10) : raw
-    }
-
     function parseEndMs(ev)
     {
         if (!ev) return NaN

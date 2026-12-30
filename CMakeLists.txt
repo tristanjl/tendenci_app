@@ -5,7 +5,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/Brand.cmake")
 else()
     set(APP_NAME "TendenciApp" CACHE STRING "CMake project/target/QML URI")
     set(APP_DISPLAY_NAME "Tendenci App" CACHE STRING "Human-readable app name")
-    set(APP_VAULT_JNI_CLASS "com/example/app/CredentialVaultBridge" CACHE STRING "JNI slash path")
 endif()
 
 project(${APP_NAME} VERSION 0.1 LANGUAGES CXX)
@@ -26,12 +25,6 @@ qt_add_executable(${APP_TARGET}
     CredentialVault.cpp
 )
 
-set_target_properties(${APP_TARGET} PROPERTIES
-    QT_ANDROID_APP_NAME "${APP_DISPLAY_NAME}"
-    QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android/src"
-    QT_ANDROID_APP_ICON "@mipmap/icon"
-)
-
 set_source_files_properties(BrandTheme.qml
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
@@ -46,10 +39,6 @@ qt_add_qml_module(${APP_TARGET}
         BrandTheme.qml
         EventAgendaRow.qml
         PullToRefresh.qml
-)
-
-target_compile_definitions(${APP_TARGET} PRIVATE
-    APP_QML_URI="${APP_NAME}"
 )
 
 target_link_libraries(${APP_TARGET} PRIVATE
@@ -91,9 +80,11 @@ if(ANDROID)
     FetchContent_MakeAvailable(android_openssl)
     include(${android_openssl_SOURCE_DIR}/android_openssl.cmake)
 
-    if (ANDROID)
-        add_android_openssl_libraries(${APP_TARGET})
-    endif()
+    add_android_openssl_libraries(${APP_TARGET})
 
-    set_property(TARGET ${APP_TARGET} PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
+    set_target_properties(${APP_TARGET} PROPERTIES
+        QT_ANDROID_APP_NAME "${APP_DISPLAY_NAME}"
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_APP_ICON "@mipmap/icon"
+    )
 endif()

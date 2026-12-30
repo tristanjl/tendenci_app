@@ -1,6 +1,5 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
-#include <QQmlContext>
 #include <QtWebView>
 #include "ApiClient.h"
 #include "CredentialVault.h"

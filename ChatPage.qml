@@ -7,15 +7,12 @@ ColumnLayout {
     spacing: 0
 
     required property var api
-    signal openWebViewRequested(string title, string url)
 
     property string activeForumId: ""
     property string activeForumUrl: ""
     property string activeForumTitle: ""
     property string activeTopicUrl: ""
     property string activeTopicTitle: ""
-
-    property bool scrollToBottomOnNextLoad: true
 
     readonly property bool canGoBack: activeForumUrl.length > 0 || activeTopicUrl.length > 0
     readonly property string headerTitle: activeTopicTitle.length > 0 ? activeTopicTitle
@@ -142,7 +139,7 @@ ColumnLayout {
         Label {
             anchors.centerIn: parent
             visible: parent.count === 0 && !root.api.busy
-            text: "No forums found.\nTap below to open the live forums page."
+            text: "No forums found."
             horizontalAlignment: Text.AlignHCenter
             color: "#5F6368"
         }

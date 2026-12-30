@@ -9,7 +9,6 @@ import android.os.Bundle;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
-import android.util.Log;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
@@ -96,7 +95,7 @@ public class BiometricPromptActivity extends FragmentActivity
             if (!useBio)
             {
                 SecretKey key = getOrCreateKey(KEY_PIN, false);
-                writeEncryptedPayload(KEY_PIN, "pin", key, null, username, password);
+                writeEncryptedPayload("pin", key, null, username, password);
                 CredentialVaultBridge.nativeOnSaved(true);
                 finishAndReset();
                 return;
@@ -134,7 +133,7 @@ public class BiometricPromptActivity extends FragmentActivity
                     {
                         BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
                         Cipher authedCipher = crypto != null ? crypto.getCipher() : null;
-                        writeEncryptedPayload(KEY_BIO, "bio", key, authedCipher, username, password);
+                        writeEncryptedPayload("bio", key, authedCipher, username, password);
                         CredentialVaultBridge.nativeOnSaved(true);
                     }
                     catch (Exception e)
@@ -159,7 +158,6 @@ public class BiometricPromptActivity extends FragmentActivity
     }
 
     private void writeEncryptedPayload(
-        String alias,
         String modeLabel,
         SecretKey key,
         Cipher existingCipher,
@@ -392,6 +390,9 @@ public class BiometricPromptActivity extends FragmentActivity
     {
         sInFlight = false;
         finish();
-        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+        }
     }
 }

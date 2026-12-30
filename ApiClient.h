@@ -4,7 +4,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkCookieJar>
 #include <QVariantList>
-#include <QDate>
 #include <QUrl>
 #include <functional>
 
@@ -25,9 +24,7 @@ class ApiClient : public QObject
     Q_PROPERTY(QVariantList registrations READ registrations NOTIFY registrationsChanged)
 
     Q_PROPERTY(QString registerCaptchaUrl READ registerCaptchaUrl NOTIFY registerCaptchaChanged)
-    Q_PROPERTY(QString registerCaptchaKey READ registerCaptchaKey NOTIFY registerCaptchaChanged)
     Q_PROPERTY(QString resetCaptchaUrl READ resetCaptchaUrl NOTIFY resetCaptchaChanged)
-    Q_PROPERTY(QString resetCaptchaKey READ resetCaptchaKey NOTIFY resetCaptchaChanged)
 
 public:
     explicit ApiClient(QObject *parent = nullptr);
@@ -44,9 +41,7 @@ public:
     QVariantList registrations() const { return m_registrations; }
     QString currentUsername() const { return m_currentUsername; }
     QString registerCaptchaUrl() const { return m_registerCaptchaUrl; }
-    QString registerCaptchaKey() const { return m_registerCaptchaKey; }
     QString resetCaptchaUrl() const { return m_resetCaptchaUrl; }
-    QString resetCaptchaKey() const { return m_resetCaptchaKey; }
 
     Q_INVOKABLE void login(const QString &username, const QString &password);
     Q_INVOKABLE void logout();
@@ -127,7 +122,6 @@ private:
     bool m_registrationsLoaded = false;
     QString m_currentUsername;
     QString m_statusMessage;
-    QString m_resetCsrfToken;
     QString m_resetCaptchaUrl;
     QString m_resetCaptchaKey;
     QString m_registerCsrfToken;

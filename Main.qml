@@ -344,8 +344,6 @@ ApplicationWindow {
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 EnterKey.type: Qt.EnterKeyNext
                 onAccepted: passwordInput.forceActiveFocus()
-                Keys.onReturnPressed: passwordInput.forceActiveFocus()
-                Keys.onEnterPressed: passwordInput.forceActiveFocus()
             }
 
             TextField {
@@ -356,8 +354,6 @@ ApplicationWindow {
                 inputMethodHints: Qt.ImhSensitiveData
                 EnterKey.type: Qt.EnterKeyGo
                 onAccepted: win.triggerLogin()
-                Keys.onReturnPressed: win.triggerLogin()
-                Keys.onEnterPressed: win.triggerLogin()
             }
 
             Button {
@@ -604,7 +600,7 @@ ApplicationWindow {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Qt.openUrlExternally(BrandTheme.baseUrl + "/terms/")
+                                onClicked: Qt.openUrlExternally(BrandTheme.termsUrl)
                             }
                         }
                     }
@@ -721,7 +717,6 @@ ApplicationWindow {
             anchors.fill: parent
             visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "chat"
             api: api
-            onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
         }
 
         RegistrationsPage {
@@ -729,7 +724,6 @@ ApplicationWindow {
             anchors.fill: parent
             visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "registrations"
             api: api
-            onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
         }
 
         Connections {

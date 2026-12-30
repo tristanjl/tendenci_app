@@ -171,7 +171,6 @@ ColumnLayout {
                 weekIndex: w,
                 days: days,
                 bars: rawBars,
-                laneCount: Math.min(laneEnds.length, 2)
             })
         }
         return rows
@@ -233,7 +232,6 @@ ColumnLayout {
         id: carouselContainer
         Layout.fillWidth: true
         Layout.preferredHeight: Math.round(root.height * 0.62)
-        //clip: true
 
         property real gridPullDistance: 0
         property bool gridDragging: false

@@ -16,14 +16,6 @@
 
 namespace {
 
-QString extractCsrfFromHtml(const QByteArray &html)
-{
-    static const QRegularExpression re(
-        QStringLiteral("name=[\"']csrfmiddlewaretoken[\"'][^>]*value=[\"']([^\"']+)[\"']"));
-    const QRegularExpressionMatch match = re.match(QString::fromUtf8(html));
-    return match.hasMatch() ? match.captured(1) : QString();
-}
-
 QString extractRegistrationErrors(const QString &html, int httpStatus, const QString &netError)
 {
     if (httpStatus == 0)
@@ -676,7 +668,7 @@ void ApiClient::requestPasswordReset(const QString &email, const QString &captch
         QString token = csrfToken();
         if (token.isEmpty())
         {
-            token = extractCsrfFromHtml(html);
+            token = extractInputValueByName(html, QStringLiteral("csrfmiddlewaretoken"));
         }
 
         QUrlQuery formData;
@@ -1058,12 +1050,6 @@ void ApiClient::fetchResetCaptcha()
         }
 
         const QString html = QString::fromUtf8(htmlBytes);
-        m_resetCsrfToken = csrfToken();
-        if (m_resetCsrfToken.isEmpty())
-        {
-            m_resetCsrfToken = extractInputValueByName(html, QStringLiteral("csrfmiddlewaretoken"));
-        }
-
         m_resetCaptchaKey = extractInputValueByName(html, QStringLiteral("captcha_0"));
         const QString imgSrc = extractCaptchaImageSrc(html);
         emit resetCaptchaChanged();
