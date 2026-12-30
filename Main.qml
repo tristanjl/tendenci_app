@@ -49,6 +49,7 @@ ApplicationWindow {
         win.closeEventWebView()
         win.activePage = page
         navDrawer.close()
+        rootContainer.forceActiveFocus()
         if (page === "chat") {
             api.fetchForums()
         } else if (page === "registrations") {
@@ -83,13 +84,6 @@ ApplicationWindow {
         registerDialog.open()
     }
 
-    onClosing: function(closeEvent) {
-        if (api.loggedIn && (win.activeEventUrl.length > 0 || (win.activePage === "chat" && chatPage.canGoBack))) {
-            closeEvent.accepted = false
-            win.navigateBack()
-        }
-    }
-
     ApiClient {
         id: api
         baseUrl: BrandTheme.baseUrl
@@ -107,6 +101,7 @@ ApplicationWindow {
                 win.sessionCookies = []
                 eventWebViewItem.clearCookies()
                 win.closeEventWebView()
+                rootContainer.forceActiveFocus()
                 eventsPage.clear()
                 chatPage.reset()
             }
@@ -237,6 +232,8 @@ ApplicationWindow {
         width: Math.min(win.width * 0.72, 280)
         height: win.height
         interactive: api.loggedIn
+
+        onClosed: rootContainer.forceActiveFocus()
 
         ColumnLayout {
             anchors.fill: parent
@@ -516,7 +513,7 @@ ApplicationWindow {
         }
 
         contentItem: ScrollView {
-            implicitHeight: Math.min(win.height * 0.65, 480)
+            implicitHeight: Math.min(win.height * 0.65, 500)
             clip: true
 
             ColumnLayout {
@@ -691,37 +688,58 @@ ApplicationWindow {
         }
     }
 
-    EventsPage {
-        id: eventsPage
+    Item {
+        id: rootContainer
         anchors.fill: parent
-        visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "events"
-        api: api
-        onOpenEventRequested: function(title, url) { win.openEvent(title, url) }
-    }
+        visible: api.loggedIn
+        focus: visible
 
-    ChatPage {
-        id: chatPage
-        anchors.fill: parent
-        visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "chat"
-        api: api
-        onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
-    }
+        Keys.onBackPressed: function(event) {
+            if (navDrawer.opened) {
+                event.accepted = true
+                navDrawer.close()
+                return
+            }
+            else if (win.activeEventUrl.length > 0 || (win.activePage === "chat" && chatPage.canGoBack)) {
+                event.accepted = true
+                win.navigateBack()
+                return
+            }
+            event.accepted = false
+        }
 
-    RegistrationsPage {
-        id: registrationsPage
-        anchors.fill: parent
-        visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "registrations"
-        api: api
-        onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
-    }
+        EventsPage {
+            id: eventsPage
+            anchors.fill: parent
+            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "events"
+            api: api
+            onOpenEventRequested: function(title, url) { win.openEvent(title, url) }
+        }
 
-    Connections {
-        target: credentialVault
-        function onCredentialsUnlocked(username, password) {
-            win.pendingVaultLogin = true
-            usernameInput.text = username
-            passwordInput.text = password
-            api.login(username, password)
+        ChatPage {
+            id: chatPage
+            anchors.fill: parent
+            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "chat"
+            api: api
+            onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
+        }
+
+        RegistrationsPage {
+            id: registrationsPage
+            anchors.fill: parent
+            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "registrations"
+            api: api
+            onOpenWebViewRequested: function(title, url) { win.openEvent(title, url) }
+        }
+
+        Connections {
+            target: credentialVault
+            function onCredentialsUnlocked(username, password) {
+                win.pendingVaultLogin = true
+                usernameInput.text = username
+                passwordInput.text = password
+                api.login(username, password)
+            }
         }
     }
 }

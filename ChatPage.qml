@@ -28,12 +28,18 @@ ColumnLayout {
         {
             activeTopicUrl = ""
             activeTopicTitle = ""
+            if (root.api) {
+                root.api.fetchForumTopics(root.activeForumId || root.activeForumUrl)
+            }
             return true
         }
         if (activeForumUrl.length > 0)
         {
             activeForumUrl = ""
             activeForumTitle = ""
+            if (root.api) {
+                root.api.fetchForums(true)
+            }
             return true
         }
         return false
@@ -92,8 +98,39 @@ ColumnLayout {
             implicitHeight: 64
             leftPadding: 18
             rightPadding: 18
-            font.pixelSize: 17
-            text: modelData.title || "Forum"
+
+            readonly property int unreadCount: Number(modelData.unreadCount || 0)
+
+            contentItem: RowLayout {
+                spacing: 12
+
+                Label {
+                    Layout.fillWidth: true
+                    text: modelData.title || "Forum"
+                    font.pixelSize: 17
+                    color: BrandTheme.ink
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Rectangle {
+                    visible: unreadCount > 0
+                    implicitWidth: Math.max(24, forumBadgeText.implicitWidth + 12)
+                    implicitHeight: 24
+                    radius: height / 2
+                    color: "#D93025"
+
+                    Label {
+                        id: forumBadgeText
+                        anchors.centerIn: parent
+                        text: unreadCount > 99 ? "99+" : String(unreadCount)
+                        color: "#FFFFFF"
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                }
+            }
+
             onClicked: {
                 root.activeForumId = String(modelData.id || "")
                 root.activeForumTitle = modelData.title || "Forum"
@@ -135,8 +172,39 @@ ColumnLayout {
             implicitHeight: 72
             leftPadding: 18
             rightPadding: 18
-            font.pixelSize: 17
-            text: "\uD83D\uDCAC  " + (modelData.title || modelData.name || "Topic")
+
+            readonly property int unreadCount: Number(modelData.unreadCount || 0)
+
+            contentItem: RowLayout {
+                spacing: 12
+
+                Label {
+                    Layout.fillWidth: true
+                    text: modelData.title || modelData.name || "Topic"
+                    font.pixelSize: 17
+                    color: BrandTheme.ink
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Rectangle {
+                    visible: unreadCount > 0
+                    implicitWidth: Math.max(24, topicBadgeText.implicitWidth + 12)
+                    implicitHeight: 24
+                    radius: height / 2
+                    color: "#D93025"
+
+                    Label {
+                        id: topicBadgeText
+                        anchors.centerIn: parent
+                        text: unreadCount > 99 ? "99+" : String(unreadCount)
+                        color: "#FFFFFF"
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+                }
+            }
+
             onClicked: {
                 root.activeTopicTitle = modelData.title || modelData.name || "Topic"
                 root.activeTopicUrl = String(modelData.id || modelData.url || "")

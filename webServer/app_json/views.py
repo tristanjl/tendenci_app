@@ -5,7 +5,9 @@ from django.utils.translation import gettext as _
 
 from tendenci.apps.perms.decorators import is_enabled
 
-from tendenci.apps.forums.models import Post, Topic, Forum
+from collections import defaultdict
+from django.utils import timezone
+from tendenci.apps.forums.models import Post, Topic, Forum, TopicReadTracker
 from tendenci.apps.forums.permissions import perms
 
 from tendenci.apps.events.models import Event, Registrant
@@ -14,20 +16,51 @@ def _absolute_url(request, obj):
     url = obj.get_absolute_url() if hasattr(obj, "get_absolute_url") else ""
     return request.build_absolute_uri(url) if url else ""
 
+def _unread_counts_for_topics(user, topic_ids):
+    if not user.is_authenticated or not topic_ids:
+        return {}
+
+    trackers = dict(
+        TopicReadTracker.objects.filter(user=user, topic_id__in=topic_ids)
+        .values_list("topic_id", "time_stamp")
+    )
+
+    posts = (
+        perms.filter_posts(user, Post.objects.filter(topic_id__in=topic_ids))
+        .values_list("topic_id", "created")
+    )
+
+    unread = defaultdict(int)
+    for topic_id, created in posts:
+        last_read = trackers.get(topic_id)
+        if last_read is None or (created and created > last_read):
+            unread[topic_id] += 1
+    return unread
+
 @login_required
 def posts_json(request):
     user = request.user
     qs = perms.filter_posts(user, Post.objects.all()).select_related("topic", "user")
 
     topic_param = (request.GET.get("topic") or "").strip()
+    resolved_topic = None
     if topic_param:
         if topic_param.isdigit():
             qs = qs.filter(topic_id=int(topic_param))
+            resolved_topic = Topic.objects.filter(id=int(topic_param)).first()
         else:
             # Handles full URLs or paths like ".../forums/<slug>/"
             slug = topic_param.rstrip("/").split("/")[-1]
             if slug:
                 qs = qs.filter(topic__slug=slug)
+                resolved_topic = Topic.objects.filter(slug=slug).first()
+
+    if resolved_topic and user.is_authenticated:
+        TopicReadTracker.objects.update_or_create(
+            user=user,
+            topic=resolved_topic,
+            defaults={"time_stamp": timezone.now()},
+        )
 
     posts = list(qs.order_by("-created", "-id"))
 
@@ -67,6 +100,7 @@ def posts_json(request):
         }
     )
 
+@login_required
 def topics_json(request):
     user = request.user
     qs = perms.filter_topics(user, Topic.objects.all()).select_related("forum", "user")
@@ -82,6 +116,7 @@ def topics_json(request):
                 qs = qs.filter(forum__slug=slug)
 
     topics = list(qs.order_by("-created", "-id"))
+    unread_map = _unread_counts_for_topics(user, [t.id for t in topics])
 
     items = [
         {
@@ -92,6 +127,7 @@ def topics_json(request):
             "url": _absolute_url(request, topic),
             "title": topic.name,
             "name": topic.name,
+            "unreadCount": unread_map.get(topic.id, 0),
             "author": {
                 "id": topic.user_id,
                 "username": topic.user.get_username() if topic.user else "",
@@ -122,6 +158,17 @@ def forums_json(request):
         .order_by("name", "id")
     )
 
+    forum_ids = [f.id for f in forums]
+    visible_topics = list(
+        perms.filter_topics(user, Topic.objects.filter(forum_id__in=forum_ids))
+        .values_list("id", "forum_id")
+    )
+    topic_unread = _unread_counts_for_topics(user, [tid for tid, _ in visible_topics])
+
+    forum_unread = defaultdict(int)
+    for topic_id, forum_id in visible_topics:
+        forum_unread[forum_id] += topic_unread.get(topic_id, 0)
+
     items = [
         {
             "id": forum.id,
@@ -129,6 +176,7 @@ def forums_json(request):
             "category": forum.category.name,
             "url": _absolute_url(request, forum),
             "topicCount": forum.topic_count,
+            "unreadCount": forum_unread.get(forum.id, 0),
         }
         for forum in forums
     ]

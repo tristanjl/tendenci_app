@@ -24,17 +24,53 @@ QString extractCsrfFromHtml(const QByteArray &html)
     return match.hasMatch() ? match.captured(1) : QString();
 }
 
-QString extractFormErrorSummary(const QString &html)
+QString extractRegistrationErrors(const QString &html, int httpStatus, const QString &netError)
 {
-    static const QRegularExpression re(
+    if (httpStatus == 0)
+    {
+        return netError.isEmpty()
+        ? QStringLiteral("Network error while submitting registration.")
+        : netError;
+    }
+
+    QStringList messages;
+
+    static const QRegularExpression ulRe(
         QStringLiteral("<ul[^>]*class=[\"'][^\"']*errorlist[^\"']*[\"'][^>]*>(.*?)</ul>"),
         QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
-    const QRegularExpressionMatch match = re.match(html);
-    if (!match.hasMatch()) return {};
+    static const QRegularExpression liRe(
+        QStringLiteral("<li[^>]*>(.*?)</li>"),
+        QRegularExpression::DotMatchesEverythingOption | QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression tagRe(QStringLiteral("<[^>]+>"));
 
-    QString text = match.captured(1);
-    text.remove(QRegularExpression(QStringLiteral("<[^>]+>")));
-    return text.simplified();
+    QRegularExpressionMatchIterator ulIt = ulRe.globalMatch(html);
+    while (ulIt.hasNext())
+    {
+        const QString ulHtml = ulIt.next().captured(1);
+        QRegularExpressionMatchIterator liIt = liRe.globalMatch(ulHtml);
+        while (liIt.hasNext())
+        {
+            QString item = liIt.next().captured(1);
+            item.remove(tagRe);
+            item = item.simplified();
+            if (!item.isEmpty() && !messages.contains(item, Qt::CaseInsensitive))
+            {
+                messages.append(item);
+            }
+        }
+    }
+
+    if (messages.isEmpty() && (httpStatus < 200 || httpStatus >= 400))
+    {
+        messages.append(QStringLiteral("Server returned HTTP %1.").arg(httpStatus));
+    }
+
+    if (messages.isEmpty())
+    {
+        messages.append(QStringLiteral("Registration could not be completed. Check your details and captcha."));
+    }
+
+    return messages.join(QStringLiteral(" • "));
 }
 
 QString extractInputValueByName(const QString &html, const QString &fieldName)
@@ -574,15 +610,22 @@ void ApiClient::registerAccount(const QString &username, const QString &firstNam
         const QByteArray body = postReply->readAll();
         const int status = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QString htmlBody = QString::fromUtf8(body);
-        const QString errSummary = extractFormErrorSummary(htmlBody);
-        const bool stillOnRegister =
-            postReply->url().path().contains(QStringLiteral("/register"), Qt::CaseInsensitive)
-            || htmlBody.contains(QStringLiteral("t-accounts-registration-form"), Qt::CaseInsensitive)
-            || !errSummary.isEmpty();
+        const QUrl finalUrl = postReply->url();
+        const bool hasForm = htmlBody.contains(QStringLiteral("t-accounts-registration-form"), Qt::CaseInsensitive);
+        const bool hasSuccessPhrase =
+            htmlBody.contains(QStringLiteral("registration complete"), Qt::CaseInsensitive)
+            || htmlBody.contains(QStringLiteral("account has been created"), Qt::CaseInsensitive)
+            || htmlBody.contains(QStringLiteral("confirmation email"), Qt::CaseInsensitive)
+            || htmlBody.contains(QStringLiteral("check your email"), Qt::CaseInsensitive)
+            || finalUrl.path().contains(QStringLiteral("/done"), Qt::CaseInsensitive)
+            || finalUrl.path().contains(QStringLiteral("/login"), Qt::CaseInsensitive);
+
+        const QString detailedError = extractRegistrationErrors(htmlBody, status, postReply->errorString());
+
         postReply->deleteLater();
         setBusy(false);
 
-        if (status >= 200 && status < 400 && !stillOnRegister)
+        if (status >= 200 && status < 400 && (hasSuccessPhrase || (!hasForm && detailedError.isEmpty())))
         {
             const QString msg = QStringLiteral("Account created. Sign in or check your email to verify.");
             setStatus(msg);
@@ -590,11 +633,8 @@ void ApiClient::registerAccount(const QString &username, const QString &firstNam
         }
         else
         {
-            const QString msg = !errSummary.isEmpty()
-            ? errSummary
-            : QStringLiteral("Registration rejected (HTTP %1).").arg(status);
-            setStatus(msg);
-            emit registrationFinished(false, msg);
+            setStatus(detailedError);
+            emit registrationFinished(false, detailedError);
             fetchRegisterCaptcha(); // captcha_0 is single-use once attempted
         }
     });
@@ -661,7 +701,7 @@ void ApiClient::requestPasswordReset(const QString &email, const QString &captch
         connect(postReply, &QNetworkReply::finished, this, [this, postReply]() {
             const int status = postReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString body = QString::fromUtf8(postReply->readAll());
-            const QString errSummary = extractFormErrorSummary(body);
+            const QString errSummary = extractRegistrationErrors(body, status, postReply->errorString());
             postReply->deleteLater();
             setBusy(false);
 
@@ -831,13 +871,31 @@ void ApiClient::parseForumsJson(const QByteArray &data)
     {
         if (!val.isObject()) continue;
         const QJsonObject obj = val.toObject();
+        const QString rawCategory = obj.value(QStringLiteral("category")).toString().trimmed();
+        const QString category = rawCategory.isEmpty() ? QStringLiteral("General") : rawCategory;
+
         QVariantMap item;
         item.insert(QStringLiteral("id"), obj.value(QStringLiteral("id")).toVariant().toString());
         item.insert(QStringLiteral("title"), obj.value(QStringLiteral("title")).toString(QStringLiteral("Forum")));
+        item.insert(QStringLiteral("category"), category);
         item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(obj.value(QStringLiteral("url")).toString(QStringLiteral("/forums/")))).toString());
         item.insert(QStringLiteral("topicCount"), obj.value(QStringLiteral("topicCount")).toInt(0));
+        item.insert(QStringLiteral("unreadCount"), obj.value(QStringLiteral("unreadCount")).toInt(0));
         parsed.append(item);
     }
+
+    std::sort(parsed.begin(), parsed.end(), [](const QVariant &a, const QVariant &b) {
+        const QVariantMap mapA = a.toMap();
+        const QVariantMap mapB = b.toMap();
+        const QString catA = mapA.value(QStringLiteral("category")).toString();
+        const QString catB = mapB.value(QStringLiteral("category")).toString();
+        const int catCmp = QString::compare(catA, catB, Qt::CaseInsensitive);
+        if (catCmp != 0) return catCmp < 0;
+
+        const QString titleA = mapA.value(QStringLiteral("title")).toString();
+        const QString titleB = mapB.value(QStringLiteral("title")).toString();
+        return QString::compare(titleA, titleB, Qt::CaseInsensitive) < 0;
+    });
 
     m_forums = parsed;
     m_forumsLoaded = true;
@@ -880,6 +938,7 @@ void ApiClient::parseTopicsJson(const QByteArray &data)
         item.insert(QStringLiteral("name"), obj.value(QStringLiteral("name")).toString(QStringLiteral("Topic")));
         item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(obj.value(QStringLiteral("url")).toString())).toString());
         item.insert(QStringLiteral("lastActivity"), obj.value(QStringLiteral("lastActivity")).toString());
+        item.insert(QStringLiteral("unreadCount"), obj.value(QStringLiteral("unreadCount")).toInt(0));
         parsed.append(item);
     }
 
