@@ -392,15 +392,6 @@ void ApiClient::login(const QString &username, const QString &password)
         }
 
         refreshCsrfToken(QString::fromUtf8(html));
-        // if (m_csrfToken.isEmpty())
-        // {
-        //     const QRegularExpression re(QStringLiteral("name=[\"']csrfmiddlewaretoken[\"'][^>]*value=[\"']([^\"']+)[\"']"));
-        //     const QRegularExpressionMatch match = re.match(QString::fromUtf8(html));
-        //     if (match.hasMatch())
-        //     {
-        //         m_csrfToken = match.captured(1);
-        //     }
-        // }
 
         QUrlQuery formData;
         formData.addQueryItem(QStringLiteral("username"), username);
