@@ -386,6 +386,7 @@ public class BiometricPromptActivity extends FragmentActivity
         finishAndReset();
     }
 
+    @SuppressWarnings("deprecation")
     private void finishAndReset()
     {
         sInFlight = false;
