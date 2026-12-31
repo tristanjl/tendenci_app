@@ -178,20 +178,62 @@ ApplicationWindow {
                 }
             }
 
-            Label {
-                Layout.alignment: Qt.AlignVCenter
-                verticalAlignment: Text.AlignVCenter
-                text: {
-                    if (win.activeEventUrl.length > 0) return win.activeEventTitle
-                    if (win.activePage === "chat") return chatPage.headerTitle
-                    if (win.activePage === "registrations") return "Registrations"
-                    return eventsPage.monthLabel(eventsPage.currentMonth)
-                }
-                font.pixelSize: 19
-                font.bold: true
-                color: "#1F1F1F"
-                elide: Text.ElideRight
+            Item {
+                readonly property bool isCalendarHeader:
+                    win.activeEventUrl.length === 0 && win.activePage === "events"
+
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                RowLayout {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 6
+
+                    Label {
+                        text: {
+                            if (win.activeEventUrl.length > 0) return win.activeEventTitle
+                            if (win.activePage === "chat") return chatPage.headerTitle
+                            if (win.activePage === "registrations") return "Registrations"
+                            return eventsPage.monthLabel(eventsPage.currentMonth)
+                        }
+                        font.pixelSize: 19
+                        font.bold: true
+                        color: BrandTheme.ink
+                        elide: Text.ElideRight
+                        Layout.maximumWidth: parent.width - 20
+                    }
+
+                    Canvas {
+                        visible: parent.parent.isCalendarHeader
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+                        Layout.alignment: Qt.AlignVCenter
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.reset()
+                            ctx.strokeStyle = BrandTheme.ink
+                            ctx.lineWidth = 2.2
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.beginPath()
+                            ctx.moveTo(3, 5)
+                            ctx.lineTo(7, 9.5)
+                            ctx.lineTo(11, 5)
+                            ctx.stroke()
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: parent.isCalendarHeader
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: eventsPage.openMonthPicker()
+                }
             }
 
             BusyIndicator {

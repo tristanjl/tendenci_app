@@ -166,6 +166,18 @@ ColumnLayout {
         selectedDayEvents = []
     }
 
+    function openMonthPicker()
+    {
+        monthPickerDialog.pickerYear = root.currentMonth.getFullYear()
+        monthPickerDialog.open()
+    }
+
+    function jumpToMonth(year, monthIndex)
+    {
+        root.currentMonth = new Date(year, monthIndex, 1)
+        rebuildViews()
+    }
+
     // Monday-first weekday header
     Row {
         id: weekdayHeaderRow
@@ -434,6 +446,114 @@ ColumnLayout {
                     visible: dayAgendaList.count === 0
                     text: "No events scheduled on this day."
                     color: BrandTheme.mutedInk
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: monthPickerDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(parent ? parent.width - 40 : 320, 340)
+        modal: true
+
+        property int pickerYear: root.currentMonth.getFullYear()
+        readonly property var monthNames: [
+            "Jan", "Feb", "Mar", "Apr",
+            "May", "Jun", "Jul", "Aug",
+            "Sep", "Oct", "Nov", "Dec"
+        ]
+
+        contentItem: ColumnLayout {
+            spacing: 14
+
+            // Year stepper
+            RowLayout {
+                Layout.fillWidth: true
+
+                ToolButton {
+                    text: "‹"
+                    font.pixelSize: 22
+                    font.bold: true
+                    onClicked: monthPickerDialog.pickerYear -= 1
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: String(monthPickerDialog.pickerYear)
+                    font.pixelSize: 18
+                    font.bold: true
+                    color: BrandTheme.ink
+                }
+
+                ToolButton {
+                    text: "›"
+                    font.pixelSize: 22
+                    font.bold: true
+                    onClicked: monthPickerDialog.pickerYear += 1
+                }
+            }
+
+            // 3x4 Month grid (1-tap jump)
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                rowSpacing: 8
+                columnSpacing: 8
+
+                Repeater {
+                    model: monthPickerDialog.monthNames
+
+                    Rectangle {
+                        readonly property bool isCurrent:
+                            monthPickerDialog.pickerYear === root.currentMonth.getFullYear()
+                            && index === root.currentMonth.getMonth()
+
+                        Layout.fillWidth: true
+                        implicitHeight: 42
+                        radius: 8
+                        color: isCurrent ? BrandTheme.accent : BrandTheme.subtleSurface
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: modelData
+                            font.pixelSize: 14
+                            font.bold: parent.isCurrent
+                            color: parent.isCurrent ? "#FFFFFF" : BrandTheme.ink
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.jumpToMonth(monthPickerDialog.pickerYear, index)
+                                monthPickerDialog.close()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Footer actions
+            RowLayout {
+                Layout.fillWidth: true
+
+                ToolButton {
+                    text: qsTr("Today")
+                    onClicked: {
+                        const now = new Date()
+                        root.selectedDate = now
+                        root.jumpToMonth(now.getFullYear(), now.getMonth())
+                        monthPickerDialog.close()
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                ToolButton {
+                    text: qsTr("Cancel")
+                    onClicked: monthPickerDialog.close()
                 }
             }
         }
