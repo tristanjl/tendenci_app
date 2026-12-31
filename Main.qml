@@ -29,7 +29,6 @@ ApplicationWindow {
     function openEvent(title, url) {
         win.activeEventTitle = title && title.length > 0 ? title : "Event"
         const targetUrl = url && url.length > 0 ? url : BrandTheme.eventsFallbackUrl
-        eventWebViewItem.applyCookies()
         if (win.activeEventUrl === targetUrl) {
             eventWebView.reload()
         } else {
@@ -65,7 +64,6 @@ ApplicationWindow {
             if (loggedIn) {
                 win.authFeedbackMessage = ""
                 win.sessionCookies = cookies || []
-                eventWebViewItem.applyCookies()
                 api.fetchEvents()
                 if (!win.pendingVaultLogin) {
                     credentialVault.saveCredentials(BrandTheme.appName, usernameInput.text, passwordInput.text)
@@ -327,39 +325,76 @@ ApplicationWindow {
         credentialVault: credentialVault
     }
 
-    // Shared WebView for Events, Forums, and Registrations
+    // Shared WebView for Events and Registrations
     Item {
         id: eventWebViewItem
         anchors.fill: parent
         visible: api.loggedIn && win.activeEventUrl.length > 0
         focus: visible
 
+        property bool pendingCookieClear: false
+
         Keys.onBackPressed: function(event) {
             event.accepted = true
             win.closeEventWebView()
         }
 
-        function applyCookies() {
-            if (!api.loggedIn || !win.sessionCookies) return
-            for (let i = 0; i < win.sessionCookies.length; i++) {
-                const c = win.sessionCookies[i]
-                if (c && c.name) {
-                    eventWebView.setCookie(c.domain || BrandTheme.siteHost, c.name, c.value || "")
-                }
+        function clearCookies() {
+            if (eventWebViewLoader.item) {
+                eventWebViewLoader.item.deleteAllCookies()
+            } else {
+                pendingCookieClear = true
             }
         }
 
-        function clearCookies() {
-            eventWebView.deleteAllCookies()
-        }
-
-        WebView {
-            id: eventWebView
+        Loader {
+            id: eventWebViewLoader
             anchors.fill: parent
-            url: win.activeEventUrl
-            onLoadingChanged: function(loadRequest) {
-                if (loadRequest.status === WebView.LoadStartedStatus) {
-                    eventWebViewItem.applyCookies()
+            active: eventWebViewItem.visible && width > 0 && height > 0
+
+            sourceComponent: WebView {
+                id: eventWebView
+                x: 0
+                y: 0
+                width: eventWebViewLoader.width
+                height: eventWebViewLoader.height
+                url: win.activeEventUrl
+
+                property bool iosLayoutKicked: false
+                property bool pendingWidthRestore: false
+
+                Connections {
+                    target: win
+                    enabled: eventWebView.pendingWidthRestore
+                    function onFrameSwapped() {
+                        eventWebView.pendingWidthRestore = false
+                        eventWebView.width = Qt.binding(function() { return eventWebViewLoader.width })
+                    }
+                }
+
+                onLoadingChanged: function(loadRequest) {
+                    if (loadRequest.status === WebView.LoadStartedStatus) {
+                        syncCookies()
+                        if (Qt.platform.os === "ios" && !iosLayoutKicked) {
+                            iosLayoutKicked = true
+                            width = eventWebViewLoader.width - 1
+                            pendingWidthRestore = true
+                        }
+                    }
+                }
+
+                function syncCookies() {
+                    if (eventWebViewItem.pendingCookieClear) {
+                        deleteAllCookies()
+                        eventWebViewItem.pendingCookieClear = false
+                    }
+                    if (!api.loggedIn || !win.sessionCookies) return
+                    for (let i = 0; i < win.sessionCookies.length; i++) {
+                        const c = win.sessionCookies[i]
+                        if (c && c.name) {
+                            setCookie(c.domain || BrandTheme.siteHost, c.name, c.value || "")
+                        }
+                    }
                 }
             }
         }
