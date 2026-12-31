@@ -23,8 +23,6 @@ qt_add_executable(${APP_TARGET}
     ApiClient.cpp
     CredentialVault.h
     CredentialVault.cpp
-    IcsParser.h
-    IcsParser.cpp
 )
 
 set_source_files_properties(BrandTheme.qml
