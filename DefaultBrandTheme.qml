@@ -9,13 +9,13 @@ QtObject {
     readonly property string termsUrl: baseUrl + "/terms/"
 
     // Brand palette + neutrals
-    readonly property color primary: "#FFFFFF"      // Magenta (drawer header, active accents, Social)
-    readonly property color accent: "#FFFFFF"       // Gold (selected day ring, primary CTA / highlights)
-    readonly property color ink: "#000000"          // Primary text / icons
-    readonly property color mutedInk: "#5F6368"     // Secondary labels
-    readonly property color surface: "#FFFFFF"      // Functional lists, cards, toolbar
-    readonly property color subtleSurface: "#F5F5F5"// Agenda panel, incoming chat bubbles
-    readonly property color outgoingBubble: "#FCE8F3" // Tinted primary for sent messages
+    readonly property color primary: "#FFFFFF"
+    readonly property color secondary: "#FFFFFF"
+    readonly property color ink: "#000000"
+    readonly property color mutedInk: "#5F6368"
+    readonly property color surface: "#FFFFFF"
+    readonly property color subtleSurface: "#F5F5F5"
+    readonly property color outgoingBubble: "#FCE8F3"
     readonly property color outgoingInk: "#000000"
     readonly property color border: "#E0E0E0"
     readonly property color loginBackdropTop: "#FFFFFF"

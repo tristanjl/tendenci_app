@@ -291,7 +291,7 @@ ColumnLayout {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             anchors.top: parent.top
                                             anchors.topMargin: 3
-                                            color: dayCell.dSelected ? BrandTheme.accent
+                                            color: dayCell.dSelected ? BrandTheme.secondary
                                                  : dayCell.dToday ? BrandTheme.subtleSurface : "transparent"
 
                                             Text {
@@ -514,7 +514,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: 42
                         radius: 8
-                        color: isCurrent ? BrandTheme.accent : BrandTheme.subtleSurface
+                        color: isCurrent ? BrandTheme.secondary : BrandTheme.subtleSurface
 
                         Label {
                             anchors.centerIn: parent

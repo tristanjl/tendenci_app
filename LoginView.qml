@@ -23,6 +23,7 @@ Item {
             cache: false
             fillMode: Image.PreserveAspectFit
             Layout.preferredHeight: 48
+            Layout.preferredWidth: 104
             Layout.fillWidth: true
         }
 
@@ -47,12 +48,33 @@ Item {
         color: BrandTheme.ink
         placeholderTextColor: BrandTheme.mutedInk
 
-        background: Rectangle {
-            implicitHeight: 44
-            radius: 6
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            radius: 4
             color: BrandTheme.surface
-            border.color: control.activeFocus ? BrandTheme.primary : BrandTheme.border
-            border.width: control.activeFocus ? 2 : 1
+            opacity: 0.35
+        }
+
+        Component {
+            id: iosBackground
+            Rectangle {
+                implicitHeight: 44
+                radius: 6
+                color: BrandTheme.surface
+                border.color: control.activeFocus ? BrandTheme.primary : BrandTheme.border
+                border.width: control.activeFocus ? 2 : 1
+            }
+        }
+
+        Component.onCompleted: {
+            if (Qt.platform.os === "ios") {
+                leftPadding = 12
+                rightPadding = 12
+                color = BrandTheme.ink
+                placeholderTextColor = BrandTheme.mutedInk
+                background = iosBackground.createObject(control)
+            }
         }
     }
 
@@ -262,6 +284,7 @@ Item {
 
             CaptchaRow {
                 id: resetCaptcha
+                imageSource: api.resetCaptchaUrl;
             }
 
             Label {
@@ -444,6 +467,7 @@ Item {
 
                 CaptchaRow {
                     id: registerCaptcha
+                    imageSource: api.registerCaptchaUrl;
                 }
 
                 Label {
