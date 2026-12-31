@@ -23,6 +23,8 @@ qt_add_executable(${APP_TARGET}
     ApiClient.cpp
     CredentialVault.h
     CredentialVault.cpp
+    IcsParser.h
+    IcsParser.cpp
 )
 
 set_source_files_properties(BrandTheme.qml
@@ -39,6 +41,7 @@ qt_add_qml_module(${APP_TARGET}
         BrandTheme.qml
         EventAgendaRow.qml
         PullToRefresh.qml
+        LoginView.qml
 )
 
 target_link_libraries(${APP_TARGET} PRIVATE

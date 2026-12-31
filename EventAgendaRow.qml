@@ -18,7 +18,7 @@ Rectangle {
     readonly property string evStartRaw: (eventData && eventData.startDate) ? eventData.startDate : (eventData && eventData.date ? eventData.date : "")
     readonly property string evEndRaw: (eventData && eventData.endDate) ? eventData.endDate : ""
     readonly property string evUrl: (eventData && eventData.url) ? eventData.url : ""
-    readonly property string evColor: (eventData && eventData.color) ? eventData.color : "#1A73E8"
+    readonly property string evColor: (eventData && eventData.color) ? eventData.color : BrandTheme.defaultEventColor
 
     readonly property bool isAllDay: {
         if (eventData && eventData.allDay !== undefined) return Boolean(eventData.allDay)

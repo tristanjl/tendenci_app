@@ -94,7 +94,7 @@ private:
     void setBusy(bool value);
     void setStatus(const QString &msg);
     void setLoggedIn(bool value);
-    void refreshCsrfToken(const QString &html = {});
+    void refreshCsrfToken(const QString &html);
     void fetchCaptcha(const char *path, const QString &label, CaptchaState &state, void (ApiClient::*changedSignal)());
     bool redirectedToLogin(QNetworkReply *reply) const;
 
@@ -117,7 +117,7 @@ private:
     void parseTopicsJson(const QByteArray &data);
     void parseTopicPostsJson(const QByteArray &data);
     void parseRegistrationsJson(const QByteArray &data);
-    QNetworkRequest makeFormPostRequest(const QUrl &url, const QUrl &refererUrl = {}) const;
+    QNetworkRequest makeFormPostRequest(const QUrl &url) const;
 
     QNetworkAccessManager m_nam;
     QNetworkCookieJar *m_cookieJar = nullptr;

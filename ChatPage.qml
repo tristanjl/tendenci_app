@@ -19,6 +19,24 @@ ColumnLayout {
                                         : activeForumTitle.length > 0 ? activeForumTitle
                                         : "Chat"
 
+    component UnreadBadge: Rectangle {
+        property int count: 0
+        visible: count > 0
+        implicitWidth: Math.max(24, badgeText.implicitWidth + 12)
+        implicitHeight: 24
+        radius: height / 2
+        color: BrandTheme.badgeBg
+
+        Label {
+            id: badgeText
+            anchors.centerIn: parent
+            text: count > 99 ? "99+" : String(count)
+            color: "#FFFFFF"
+            font.pixelSize: 12
+            font.bold: true
+        }
+    }
+
     function goBack()
     {
         if (activeTopicUrl.length > 0)
@@ -110,22 +128,7 @@ ColumnLayout {
                     verticalAlignment: Text.AlignVCenter
                 }
 
-                Rectangle {
-                    visible: unreadCount > 0
-                    implicitWidth: Math.max(24, forumBadgeText.implicitWidth + 12)
-                    implicitHeight: 24
-                    radius: height / 2
-                    color: "#D93025"
-
-                    Label {
-                        id: forumBadgeText
-                        anchors.centerIn: parent
-                        text: unreadCount > 99 ? "99+" : String(unreadCount)
-                        color: "#FFFFFF"
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-                }
+                UnreadBadge { count: unreadCount }
             }
 
             onClicked: {
@@ -141,7 +144,7 @@ ColumnLayout {
             visible: parent.count === 0 && !root.api.busy
             text: "No forums found."
             horizontalAlignment: Text.AlignHCenter
-            color: "#5F6368"
+            color: BrandTheme.mutedInk
         }
     }
 
@@ -184,22 +187,7 @@ ColumnLayout {
                     verticalAlignment: Text.AlignVCenter
                 }
 
-                Rectangle {
-                    visible: unreadCount > 0
-                    implicitWidth: Math.max(24, topicBadgeText.implicitWidth + 12)
-                    implicitHeight: 24
-                    radius: height / 2
-                    color: "#D93025"
-
-                    Label {
-                        id: topicBadgeText
-                        anchors.centerIn: parent
-                        text: unreadCount > 99 ? "99+" : String(unreadCount)
-                        color: "#FFFFFF"
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-                }
+                UnreadBadge { count: unreadCount }
             }
 
             onClicked: {
@@ -213,7 +201,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: parent.count === 0 && !root.api.busy
             text: "No topics parsed for this forum."
-            color: "#5F6368"
+            color: BrandTheme.mutedInk
         }
     }
 

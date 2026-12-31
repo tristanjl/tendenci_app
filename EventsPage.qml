@@ -11,6 +11,7 @@ ColumnLayout {
 
     property date currentMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
     property date selectedDate: new Date()
+    readonly property string selectedDateIso: isoDate(selectedDate)
     property var monthPages: [[], [], []]
     property var selectedDayEvents: []
 
@@ -70,7 +71,7 @@ ColumnLayout {
                     time: ev.time || "",
                     location: ev.location || "",
                     url: ev.url || BrandTheme.eventsFallbackUrl,
-                    color: ev.color || "#1A73E8"
+                    color: ev.color || BrandTheme.defaultEventColor
                 })
             }
         }
@@ -83,7 +84,6 @@ ColumnLayout {
         const mondayOffset = (firstOfMonth.getDay() + 6) % 7
         const gridStart = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), 1 - mondayOffset)
         const todayIso = isoDate(new Date())
-        const selIso = isoDate(root.selectedDate)
 
         const rows = []
         for (let w = 0; w < 6; w++)
@@ -99,7 +99,6 @@ ColumnLayout {
                     iso: cIso,
                     dayNum: cellDate.getDate(),
                     inMonth: cellDate.getMonth() === targetMonthDate.getMonth(),
-                    isSelected: cIso === selIso,
                     isToday: cIso === todayIso
                 })
             }
@@ -221,7 +220,7 @@ ColumnLayout {
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: 11
                     font.bold: true
-                    color: "#5F6368"
+                    color: BrandTheme.mutedInk
                 }
             }
         }
@@ -297,13 +296,14 @@ ColumnLayout {
                                         id: dayCell
                                         width: weekRowItem.colWidth
                                         height: weekRowItem.height
-                                        color: "#FFFFFF"
-                                        border.color: "#E8EAED"
+                                        color: BrandTheme.surface
+                                        border.color: BrandTheme.dayCellBorder
                                         border.width: 0.5
 
                                         property var dObj: (modelData && modelData.dateObj) ? modelData.dateObj : null
                                         property int dNum: (modelData && modelData.dayNum) ? Number(modelData.dayNum) : 0
-                                        property bool dSelected: modelData ? Boolean(modelData.isSelected) : false
+                                        property string dIso: (modelData && modelData.iso) ? modelData.iso : ""
+                                        readonly property bool dSelected: dIso === root.selectedDateIso
                                         property bool dToday: modelData ? Boolean(modelData.isToday) : false
                                         property bool dInMonth: modelData ? Boolean(modelData.inMonth) : true
 
@@ -322,8 +322,8 @@ ColumnLayout {
                                                 text: dayCell.dNum > 0 ? dayCell.dNum : ""
                                                 font.pixelSize: 12
                                                 font.bold: dayCell.dSelected || dayCell.dToday
-                                                color: dayCell.dSelected ? "#FFFFFF"
-                                                     : !dayCell.dInMonth ? "#9AA0A6" : "#202124"
+                                                color: dayCell.dSelected ? BrandTheme.surface
+                                                     : !dayCell.dInMonth ? BrandTheme.outOfMonthInk : BrandTheme.ink
                                             }
                                         }
 
@@ -364,7 +364,7 @@ ColumnLayout {
                                         anchors.leftMargin: 4
                                         anchors.rightMargin: 4
                                         text: spanBar.bTitle
-                                        color: "#FFFFFF"
+                                        color: BrandTheme.surface
                                         font.pixelSize: 9
                                         font.bold: true
                                         elide: Text.ElideRight

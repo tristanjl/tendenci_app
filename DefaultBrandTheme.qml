@@ -24,6 +24,11 @@ QtObject {
     readonly property color loginBackdropTop: "#FFFFFF"
     readonly property color loginBackdropBottom: "#FFFFFF"
     readonly property color errorText: "#B00020"
+    readonly property color badgeBg: "#D93025"
+    readonly property color successText: "#1E8E3E"
+    readonly property color defaultEventColor: "#1A73E8"
+    readonly property color dayCellBorder: "#E8EAED"
+    readonly property color outOfMonthInk: "#9AA0A6"
 
     // Event category colors (keyed by title substring)
     readonly property var eventPalette: ({
