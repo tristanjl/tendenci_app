@@ -6,7 +6,7 @@
 #include <jni.h>
 #endif
 
-CredentialVault *CredentialVault::s_instance = nullptr;
+QPointer<CredentialVault> CredentialVault::s_instance;
 
 #if defined(Q_OS_ANDROID)
 extern "C" {
@@ -15,12 +15,13 @@ JNIEXPORT void JNICALL
 Java_com_tendenci_app_CredentialVaultBridge_nativeOnSaved(
     JNIEnv *, jclass, jboolean ok)
 {
-    if (!CredentialVault::instance()) return;
+    QPointer<CredentialVault> vault = CredentialVault::instance();
+    if (!vault) return;
     const bool success = (ok == JNI_TRUE);
     QMetaObject::invokeMethod(
-        CredentialVault::instance(),
-        [success]()
-        { CredentialVault::instance()->handleSaved(success); },
+        vault,
+        [vault, success]()
+        { vault->handleSaved(success); },
         Qt::QueuedConnection);
 }
 
@@ -28,7 +29,8 @@ JNIEXPORT void JNICALL
 Java_com_tendenci_app_CredentialVaultBridge_nativeOnUnlocked(
     JNIEnv *env, jclass, jstring jUser, jstring jPass)
 {
-    if (!CredentialVault::instance()) return;
+    QPointer<CredentialVault> vault = CredentialVault::instance();
+    if (!vault) return;
     const char *uChars = jUser ? env->GetStringUTFChars(jUser, nullptr) : nullptr;
     const char *pChars = jPass ? env->GetStringUTFChars(jPass, nullptr) : nullptr;
     const QString user = uChars ? QString::fromUtf8(uChars) : QString();
@@ -37,9 +39,9 @@ Java_com_tendenci_app_CredentialVaultBridge_nativeOnUnlocked(
     if (pChars) env->ReleaseStringUTFChars(jPass, pChars);
 
     QMetaObject::invokeMethod(
-        CredentialVault::instance(),
-        [user, pass]()
-        { CredentialVault::instance()->handleUnlocked(user, pass); },
+        vault,
+        [vault, user, pass]()
+        { vault->handleUnlocked(user, pass); },
         Qt::QueuedConnection);
 }
 
@@ -47,15 +49,16 @@ JNIEXPORT void JNICALL
 Java_com_tendenci_app_CredentialVaultBridge_nativeOnError(
     JNIEnv *env, jclass, jstring jReason)
 {
-    if (!CredentialVault::instance()) return;
+    QPointer<CredentialVault> vault = CredentialVault::instance();
+    if (!vault) return;
     const char *rChars = jReason ? env->GetStringUTFChars(jReason, nullptr) : nullptr;
     const QString reason = rChars ? QString::fromUtf8(rChars) : QString();
     if (rChars) env->ReleaseStringUTFChars(jReason, rChars);
 
     QMetaObject::invokeMethod(
-        CredentialVault::instance(),
-        [reason]()
-        { CredentialVault::instance()->handleError(reason); },
+        vault,
+        [vault, reason]()
+        { vault->handleError(reason); },
         Qt::QueuedConnection);
 }
 
@@ -74,11 +77,6 @@ CredentialVault::~CredentialVault()
     {
         s_instance = nullptr;
     }
-}
-
-CredentialVault *CredentialVault::instance()
-{
-    return s_instance;
 }
 
 bool CredentialVault::hasSavedCredentials() const

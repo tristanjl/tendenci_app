@@ -32,7 +32,7 @@ public:
     QString baseUrl() const;
     void setBaseUrl(const QString &url);
     bool loggedIn() const { return m_loggedIn; }
-    bool busy() const { return m_busy; }
+    bool busy() const { return m_pendingRequests > 0; }
     QString statusMessage() const { return m_statusMessage; }
     QVariantList events() const { return m_events; }
     QVariantList forums() const { return m_forums; }
@@ -116,10 +116,10 @@ private:
     QUrl m_baseUrl;
 
     bool m_loggedIn = false;
-    bool m_busy = false;
     bool m_icsLoaded = false;
     bool m_forumsLoaded = false;
     bool m_registrationsLoaded = false;
+    int m_pendingRequests = 0;
     QString m_currentUsername;
     QString m_statusMessage;
     QString m_resetCaptchaUrl;

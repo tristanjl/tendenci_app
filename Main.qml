@@ -69,6 +69,7 @@ ApplicationWindow {
     function openForgotPasswordDialog() {
         win.authFeedbackMessage = ""
         resetEmailInput.text = usernameInput.text.trim()
+        resetCaptchaInput.text = ""
         api.fetchResetCaptcha()
         forgotPasswordDialog.open()
     }
@@ -76,9 +77,13 @@ ApplicationWindow {
     function openRegisterDialog() {
         win.authFeedbackMessage = ""
         regUsernameInput.text = ""
+        regFirstNameInput.text = ""
+        regLastNameInput.text = ""
         regEmailInput.text = ""
+        regEmailConfirmInput.text = ""
         regPasswordInput.text = ""
         regPasswordConfirmInput.text = ""
+        registerCaptchaInput.text = ""
         acceptTermsCheckBox.checked = false
         api.fetchRegisterCaptcha()
         registerDialog.open()
@@ -119,9 +124,9 @@ ApplicationWindow {
                     passwordInput.text = ""
                     registerDialog.close()
                 }
-                else {
-                    registerCaptchaInput.text = ""
-                }
+            }
+            else {
+                registerCaptchaInput.text = ""
             }
         }
 
@@ -130,6 +135,9 @@ ApplicationWindow {
             win.authFeedbackMessage = message
             if (success) {
                 forgotPasswordDialog.close()
+            }
+            else {
+                resetCaptchaInput.text = ""
             }
         }
     }
@@ -407,7 +415,6 @@ ApplicationWindow {
         modal: true
         anchors.centerIn: parent
         width: Math.min(win.width - 36, 380)
-        standardButtons: Dialog.Cancel | Dialog.Ok
 
         contentItem: ColumnLayout {
             spacing: 12
@@ -460,9 +467,25 @@ ApplicationWindow {
             }
         }
 
-        onAccepted: {
-            if (!api.busy) {
-                api.requestPasswordReset(resetEmailInput.text, resetCaptchaInput.text)
+        footer: RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 12
+
+            Button {
+                text: qsTr("Cancel")
+                enabled: !api.busy
+                onClicked: forgotPasswordDialog.close()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Button {
+                text: api.busy ? qsTr("Sending...") : qsTr("Reset")
+                enabled: !api.busy
+                onClicked: {
+                    win.authFeedbackMessage = ""
+                    api.requestPasswordReset(resetEmailInput.text, resetCaptchaInput.text)
+                }
             }
         }
     }
@@ -687,7 +710,7 @@ ApplicationWindow {
     Item {
         id: rootContainer
         anchors.fill: parent
-        visible: api.loggedIn
+        visible: api.loggedIn && win.activeEventUrl.length === 0
         focus: visible
 
         Keys.onBackPressed: function(event) {
@@ -707,7 +730,7 @@ ApplicationWindow {
         EventsPage {
             id: eventsPage
             anchors.fill: parent
-            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "events"
+            visible: win.activePage === "events"
             api: api
             onOpenEventRequested: function(title, url) { win.openEvent(title, url) }
         }
@@ -715,14 +738,14 @@ ApplicationWindow {
         ChatPage {
             id: chatPage
             anchors.fill: parent
-            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "chat"
+            visible: win.activePage === "chat"
             api: api
         }
 
         RegistrationsPage {
             id: registrationsPage
             anchors.fill: parent
-            visible: api.loggedIn && win.activeEventUrl.length === 0 && win.activePage === "registrations"
+            visible: win.activePage === "registrations"
             api: api
         }
 

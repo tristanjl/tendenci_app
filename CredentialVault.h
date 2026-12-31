@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QPointer>
 
 class CredentialVault : public QObject
 {
@@ -12,7 +13,7 @@ public:
     explicit CredentialVault(QObject *parent = nullptr);
     ~CredentialVault() override;
 
-    static CredentialVault *instance();
+    static QPointer<CredentialVault> instance() { return s_instance; }
 
     bool hasSavedCredentials() const;
 
@@ -31,6 +32,6 @@ signals:
     void unlockDismissed(const QString &reason);
 
 private:
-    static CredentialVault *s_instance;
+    static QPointer<CredentialVault> s_instance;
     bool m_attemptedThisSession = false;
 };

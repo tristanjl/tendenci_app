@@ -394,5 +394,9 @@ public class BiometricPromptActivity extends FragmentActivity
         {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
         }
+        else
+        {
+            overridePendingTransition(0, 0);
+        }
     }
 }
