@@ -6,9 +6,6 @@ QtObject {
     readonly property string siteHost: "demo.tendenci.com"
     readonly property string baseUrl: "https://" + siteHost
     readonly property string eventsFallbackUrl: baseUrl + "/events/"
-    readonly property string registrationsFallbackUrl: baseUrl + "/events/my-registrations/"
-    readonly property string registerUrl: baseUrl + "/accounts/register/"
-    readonly property string passwordResetUrl: baseUrl + "/accounts/password/reset/"
     readonly property string termsUrl: baseUrl + "/terms/"
 
     // Brand palette + neutrals
@@ -29,18 +26,4 @@ QtObject {
     readonly property color defaultEventColor: "#1A73E8"
     readonly property color dayCellBorder: "#E8EAED"
     readonly property color outOfMonthInk: "#9AA0A6"
-
-    // Event category colors (keyed by title substring)
-    readonly property var eventPalette: ({
-    })
-
-    function colorForTitle(title, fallbackColor) {
-        const t = String(title || "")
-        for (const key in eventPalette) {
-            if (t.toLowerCase().indexOf(key.toLowerCase()) !== -1) {
-                return eventPalette[key]
-            }
-        }
-        return fallbackColor || "#1A73E8"
-    }
 }
