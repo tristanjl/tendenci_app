@@ -94,7 +94,7 @@ ApplicationWindow {
                 }
             }
             else {
-                registerCaptchaInput.text = ""
+                registerCaptcha.text = ""
             }
         }
 
@@ -105,7 +105,7 @@ ApplicationWindow {
                 forgotPasswordDialog.close()
             }
             else {
-                resetCaptchaInput.text = ""
+                resetCaptcha.text = ""
             }
         }
     }

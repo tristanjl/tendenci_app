@@ -26,7 +26,7 @@ Item {
             Layout.fillWidth: true
         }
 
-        TextField {
+        AuthTextField {
             id: captchaField
             placeholderText: qsTr("Type the letters")
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
@@ -36,6 +36,23 @@ Item {
             text: qsTr("Refresh")
             enabled: !root.api.busy
             onClicked: refreshClicked()
+        }
+    }
+
+    component AuthTextField: TextField {
+        id: control
+        Layout.fillWidth: true
+        leftPadding: 12
+        rightPadding: 12
+        color: BrandTheme.ink
+        placeholderTextColor: BrandTheme.mutedInk
+
+        background: Rectangle {
+            implicitHeight: 44
+            radius: 6
+            color: BrandTheme.surface
+            border.color: control.activeFocus ? BrandTheme.primary : BrandTheme.border
+            border.width: control.activeFocus ? 2 : 1
         }
     }
 
@@ -66,7 +83,7 @@ Item {
                 }
                 registerDialog.close()
             } else {
-                registerCaptchaRow.text = ""
+                registerCaptcha.text = ""
             }
         }
 
@@ -76,7 +93,7 @@ Item {
             if (success) {
                 forgotPasswordDialog.close()
             } else {
-                resetCaptchaRow.text = ""
+                resetCaptcha.text = ""
             }
         }
     }
@@ -104,7 +121,7 @@ Item {
     function openForgotPasswordDialog() {
         root.authFeedbackMessage = ""
         resetEmailInput.text = usernameInput.text.trim()
-        resetCaptchaInput.text = ""
+        resetCaptcha.text = ""
         api.fetchResetCaptcha()
         forgotPasswordDialog.open()
     }
@@ -118,7 +135,7 @@ Item {
         regEmailConfirmInput.text = ""
         regPasswordInput.text = ""
         regPasswordConfirmInput.text = ""
-        registerCaptchaInput.text = ""
+        registerCaptcha.text = ""
         acceptTermsCheckBox.checked = false
         api.fetchRegisterCaptcha()
         registerDialog.open()
@@ -154,7 +171,7 @@ Item {
             Layout.fillWidth: true
         }
 
-        TextField {
+        AuthTextField {
             id: usernameInput
             placeholderText: "Username"
             Layout.fillWidth: true
@@ -163,7 +180,7 @@ Item {
             onAccepted: passwordInput.forceActiveFocus()
         }
 
-        TextField {
+        AuthTextField {
             id: passwordInput
             placeholderText: "Password"
             echoMode: TextInput.Password
@@ -235,7 +252,7 @@ Item {
                 Layout.fillWidth: true
             }
 
-            TextField {
+            AuthTextField {
                 id: resetEmailInput
                 placeholderText: qsTr("Email")
                 Layout.fillWidth: true
@@ -243,7 +260,9 @@ Item {
                 onAccepted: forgotPasswordDialog.accept()
             }
 
-            CaptchaRow {}
+            CaptchaRow {
+                id: resetCaptcha
+            }
 
             Label {
                 text: root.authFeedbackMessage
@@ -272,7 +291,7 @@ Item {
                 enabled: !api.busy
                 onClicked: {
                     root.authFeedbackMessage = ""
-                    api.requestPasswordReset(resetEmailInput.text, resetCaptchaInput.text)
+                    api.requestPasswordReset(resetEmailInput.text, resetCaptcha.text)
                 }
             }
         }
@@ -313,7 +332,7 @@ Item {
                         regPasswordInput.text,
                         regPasswordConfirmInput.text,
                         acceptTermsCheckBox.checked,
-                        registerCaptchaInput.text
+                        registerCaptcha.text
                     )
                 }
             }
@@ -327,40 +346,40 @@ Item {
                 width: registerDialog.availableWidth
                 spacing: 10
 
-                TextField {
+                AuthTextField {
                     id: regUsernameInput
                     placeholderText: qsTr("Username")
                     Layout.fillWidth: true
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 }
 
-                TextField {
+                AuthTextField {
                     id: regFirstNameInput
                     placeholderText: qsTr("First Name")
                     Layout.fillWidth: true
                 }
 
-                TextField {
+                AuthTextField {
                     id: regLastNameInput
                     placeholderText: qsTr("Last Name")
                     Layout.fillWidth: true
                 }
 
-                TextField {
+                AuthTextField {
                     id: regEmailInput
                     placeholderText: qsTr("Email")
                     Layout.fillWidth: true
                     inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
                 }
 
-                TextField {
+                AuthTextField {
                     id: regEmailConfirmInput
                     placeholderText: qsTr("Confirm Email")
                     Layout.fillWidth: true
                     inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
                 }
 
-                TextField {
+                AuthTextField {
                     id: regPasswordInput
                     placeholderText: qsTr("Password")
                     echoMode: TextInput.Password
@@ -368,7 +387,7 @@ Item {
                     inputMethodHints: Qt.ImhSensitiveData
                 }
 
-                TextField {
+                AuthTextField {
                     id: regPasswordConfirmInput
                     placeholderText: qsTr("Confirm Password")
                     echoMode: TextInput.Password
@@ -423,7 +442,9 @@ Item {
                     Layout.fillWidth: true
                 }
 
-                CaptchaRow {}
+                CaptchaRow {
+                    id: registerCaptcha
+                }
 
                 Label {
                     text: root.authFeedbackMessage
@@ -436,9 +457,4 @@ Item {
             }
         }
     }
-
-    // Move triggerLogin(), openForgotPasswordDialog(), openRegisterDialog(),
-    // the login backdrop + ColumnLayout, forgotPasswordDialog, and registerDialog here,
-    // replacing the two captcha RowLayouts with CaptchaRow { ... }
-    // and using BrandTheme.termsUrl in the Terms of Service link.
 }
