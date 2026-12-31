@@ -3,17 +3,57 @@ from collections import defaultdict
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.utils import timezone
+from django.db.models import Exists, OuterRef, Q
 
-from tendenci.apps.events.models import Event
+from tendenci.apps.events.models import Event, Registrant
 from tendenci.apps.forums.models import Forum, Post, Topic, TopicReadTracker
 from tendenci.apps.forums.permissions import perms
 from tendenci.apps.perms.decorators import is_enabled
+from tendenci.apps.perms.utils import get_query_filters
+
+def _event_color(event):
+    if event.type and event.type.bg_color:
+        color = event.type.bg_color.strip()
+        return color if color.startswith("#") else f"#{color}"
+    return ""
+
+@is_enabled("events")
+@login_required
+def events_json(request):
+    reg_subquery = Registrant.objects.filter(
+        registration__event=OuterRef("pk"),
+        email=request.user.email,
+        cancel_dt=None,
+    )
+
+    view_filters = get_query_filters(request.user, "events.view_event")
+    events = (
+        Event.objects.annotate(is_registered=Exists(reg_subquery))
+        .filter(view_filters | Q(is_registered=True))
+        .select_related("place", "type")
+        .distinct()
+    )
+
+    items = [
+        {
+            "id": event.id,
+            "title": event.title,
+            "startDate": event.start_dt.isoformat() if event.start_dt else "",
+            "endDate": event.end_dt.isoformat() if event.end_dt else "",
+            "allDay": bool(getattr(event, "all_day", False)),
+            "location": event.place.name if event.place else "",
+            "color": _event_color(event),
+            "url": _absolute_url(request, event),
+            "registered": event.is_registered,
+        }
+        for event in events
+    ]
+    return JsonResponse({"events": items})
 
 
 def _absolute_url(request, obj):
     url = obj.get_absolute_url() if hasattr(obj, "get_absolute_url") else ""
     return request.build_absolute_uri(url) if url else ""
-
 
 def _parse_lookup_key(raw):
     value = (raw or "").strip()
@@ -23,7 +63,6 @@ def _parse_lookup_key(raw):
         return int(value), None
     slug = value.rstrip("/").split("/")[-1]
     return None, (slug or None)
-
 
 def _unread_counts_for_topics(user, topic_ids):
     if not topic_ids:
@@ -136,30 +175,3 @@ def forums_json(request):
         for forum in forums
     ]
     return JsonResponse({"forums": items})
-
-
-@is_enabled("events")
-@login_required
-def registrations_json(request):
-    """Logged-in user's registered events."""
-    events = (
-        Event.objects.filter(
-            registration__registrant__email=request.user.email,
-            registration__registrant__cancel_dt=None,
-        )
-        .select_related("place")
-        .distinct()
-        .order_by("-start_dt")
-    )
-
-    items = [
-        {
-            "id": event.id,
-            "title": event.title,
-            "startDate": event.start_dt,
-            "endDate": event.end_dt,
-            "location": event.place.name if event.place else "",
-        }
-        for event in events
-    ]
-    return JsonResponse({"registrations": items})

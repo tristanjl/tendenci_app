@@ -53,7 +53,7 @@ ApplicationWindow {
         if (page === "chat") {
             api.fetchForums()
         } else if (page === "registrations") {
-            api.fetchRegistrations()
+            api.fetchEvents(false)
         }
     }
 
@@ -66,7 +66,7 @@ ApplicationWindow {
                 win.authFeedbackMessage = ""
                 win.sessionCookies = cookies || []
                 eventWebViewItem.applyCookies()
-                api.fetchEventsIcs()
+                api.fetchEvents()
                 if (!win.pendingVaultLogin) {
                     credentialVault.saveCredentials(BrandTheme.appName, usernameInput.text, passwordInput.text)
                 }

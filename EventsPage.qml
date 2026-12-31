@@ -36,46 +36,10 @@ ColumnLayout {
 
     function computeEventsForDay(isoStr)
     {
-        const list = []
-        if (!root.api || !root.api.events) return list
-        for (let i = 0; i < root.api.events.length; i++)
-        {
-            const ev = root.api.events[i]
-            if (ev && ev.date === isoStr)
-            {
-                list.push(ev)
-            }
-        }
+        const all = (root.api && root.api.events) ? root.api.events : []
+        const list = all.filter(ev => ev && ev.startDate <= isoStr && ev.endDate >= isoStr)
+        list.sort((a, b) => (a.startDateTime || "").localeCompare(b.startDateTime || ""))
         return list
-    }
-
-    function extractUniqueEvents()
-    {
-        const allEvents = (root.api && root.api.events) ? root.api.events : []
-        const uniqueEvents = []
-        const seen = {}
-        for (let i = 0; i < allEvents.length; i++)
-        {
-            const ev = allEvents[i]
-            if (!ev || !ev.startDate) continue
-            const startStr = ev.startDate
-            const endStr = ev.endDate || ev.date || ev.startDate
-            const key = `${ev.title || ""}|${startStr}|${endStr}|${ev.url || ""}`
-            if (!seen[key])
-            {
-                seen[key] = true
-                uniqueEvents.push({
-                    title: ev.title || "Event",
-                    startDate: startStr,
-                    endDate: endStr,
-                    time: ev.time || "",
-                    location: ev.location || "",
-                    url: ev.url || BrandTheme.eventsFallbackUrl,
-                    color: ev.color || BrandTheme.defaultEventColor
-                })
-            }
-        }
-        return uniqueEvents
     }
 
     function computeWeekRowsForMonth(targetMonthDate, uniqueEvents)
@@ -144,6 +108,7 @@ ColumnLayout {
                 }
             }
 
+            rawBars.sort((a, b) => a.startCol - b.startCol || b.spanCols - a.spanCols)
             const laneEnds = []
             for (let b = 0; b < rawBars.length; b++)
             {
@@ -177,7 +142,7 @@ ColumnLayout {
 
     function rebuildViews()
     {
-        const uniqueEvents = extractUniqueEvents()
+        const uniqueEvents = (root.api && root.api.events) ? root.api.events : []
         const prevM = new Date(root.currentMonth.getFullYear(), root.currentMonth.getMonth() - 1, 1)
         const currM = new Date(root.currentMonth.getFullYear(), root.currentMonth.getMonth(), 1)
         const nextM = new Date(root.currentMonth.getFullYear(), root.currentMonth.getMonth() + 1, 1)
@@ -349,9 +314,9 @@ ColumnLayout {
                                     property int sLane: modelData ? Number(modelData.lane) : 0
                                     property string bTitle: (modelData && modelData.title) ? modelData.title : "Event"
                                     property string bUrl: (modelData && modelData.url) ? modelData.url : ""
-                                    property string bColor: BrandTheme.colorForTitle(spanBar.bTitle, modelData ? modelData.color : undefined)
+                                    property string bColor: (modelData && modelData.color) ? modelData.color : BrandTheme.defaultEventColor
 
-                                    visible: sLane < 2
+                                    visible: sLane < 3
                                     x: sCol * weekRowItem.colWidth + 2
                                     y: 29 + sLane * 18
                                     width: Math.max(12, sSpan * weekRowItem.colWidth - 4)
@@ -413,7 +378,7 @@ ColumnLayout {
             externalDragging: carouselContainer.gridDragging
             onRefreshRequested: {
                 if (root.api) {
-                    root.api.fetchEventsIcs(true)
+                    root.api.fetchEvents(true)
                 }
             }
         }
@@ -450,7 +415,7 @@ ColumnLayout {
                     refreshing: root.api ? root.api.busy : false
                     onRefreshRequested: {
                         if (root.api) {
-                            root.api.fetchEventsIcs(true)
+                            root.api.fetchEvents(true)
                         }
                     }
                 }

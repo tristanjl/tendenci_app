@@ -23,22 +23,19 @@ Rectangle {
     }
 
     readonly property var filteredRegistrations: {
-        const all = (root.api && root.api.registrations) ? root.api.registrations : []
+        const all = (root.api && root.api.events) ? root.api.events : []
         const nowMs = Date.now()
         const showPast = (root.filterMode === "past")
-        const result = []
-
-        for (let i = 0; i < all.length; i++)
-        {
-            const ev = all[i]
-            if (!ev) continue
+        const result = all.filter(ev => {
+            if (!ev || !ev.registered) return false
             const endMs = parseEndMs(ev)
             const isPast = !Number.isNaN(endMs) && endMs < nowMs
-            if (isPast === showPast)
-            {
-                result.push(ev)
-            }
-        }
+            return isPast === showPast
+        })
+        result.sort((a, b) => {
+            const cmp = (a.startDateTime || "").localeCompare(b.startDateTime || "")
+            return showPast ? -cmp : cmp
+        })
         return result
     }
 
@@ -125,7 +122,7 @@ Rectangle {
                 refreshing: root.api ? root.api.busy : false
                 onRefreshRequested: {
                     if (root.api) {
-                        root.api.fetchRegistrations(true)
+                        root.api.fetchEvents(true)
                     }
                 }
             }

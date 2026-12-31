@@ -21,7 +21,6 @@ class ApiClient : public QObject
     Q_PROPERTY(QVariantList forums READ forums NOTIFY forumsChanged)
     Q_PROPERTY(QVariantList forumTopics READ forumTopics NOTIFY forumTopicsChanged)
     Q_PROPERTY(QVariantList topicPosts READ topicPosts NOTIFY topicPostsChanged)
-    Q_PROPERTY(QVariantList registrations READ registrations NOTIFY registrationsChanged)
 
     Q_PROPERTY(QString registerCaptchaUrl READ registerCaptchaUrl NOTIFY registerCaptchaChanged)
     Q_PROPERTY(QString resetCaptchaUrl READ resetCaptchaUrl NOTIFY resetCaptchaChanged)
@@ -47,11 +46,10 @@ public:
     Q_INVOKABLE void logout();
     Q_INVOKABLE void registerAccount(const QString &username, const QString &firstName, const QString &lastName, const QString &email, const QString &emailConfirm, const QString &password, const QString &passwordConfirm, bool acceptedTerms, const QString &captchaSolution);
     Q_INVOKABLE void requestPasswordReset(const QString &email, const QString &captchaSolution);
-    Q_INVOKABLE void fetchEventsIcs(bool force = false);
+    Q_INVOKABLE void fetchEvents(bool force = false);
     Q_INVOKABLE void fetchForums(bool force = false);
     Q_INVOKABLE void fetchForumTopics(const QString &forumKey);
     Q_INVOKABLE void fetchTopicPosts(const QString &topicKey);
-    Q_INVOKABLE void fetchRegistrations(bool force = false);
     Q_INVOKABLE void createTopicPost(const QString &topicId, const QString &body);
     Q_INVOKABLE void createForumTopic(const QString &forumKey, const QString &name, const QString &body);
     Q_INVOKABLE void fetchRegisterCaptcha();
@@ -77,7 +75,7 @@ private:
     static constexpr const char *kLoginPath = "/accounts/login/";
     static constexpr const char *kRegisterPath = "/accounts/register/";
     static constexpr const char *kPasswordResetPath = "/accounts/password/reset/";
-    static constexpr const char *kIcsPath = "/events/ics";
+    static constexpr const char *kEventsApiPath = "/json/events/";
     static constexpr const char *kForumsApiPath = "/json/forums/forums/";
     static constexpr const char *kForumTopicsApiPath = "/json/forums/topics/";
     static constexpr const char *kTopicPostsApiPath = "/json/forums/posts/";
@@ -112,11 +110,10 @@ private:
                                    QHttpMultiPart *multiPart,
                                    std::function<void()> onSuccess);
 
-    void parseIcsData(const QByteArray &data);
+    void parseEventsJson(const QByteArray &data);
     void parseForumsJson(const QByteArray &data);
     void parseTopicsJson(const QByteArray &data);
     void parseTopicPostsJson(const QByteArray &data);
-    void parseRegistrationsJson(const QByteArray &data);
     QNetworkRequest makeFormPostRequest(const QUrl &url) const;
 
     QNetworkAccessManager m_nam;
@@ -124,9 +121,8 @@ private:
     QUrl m_baseUrl;
 
     bool m_loggedIn = false;
-    bool m_icsLoaded = false;
+    bool m_eventsLoaded = false;
     bool m_forumsLoaded = false;
-    bool m_registrationsLoaded = false;
     int m_pendingRequests = 0;
     QString m_currentUsername;
     QString m_statusMessage;

@@ -159,16 +159,6 @@ QDateTime parseRegistrationDateTime(const QString &raw)
     return dt;
 }
 
-bool isAllDaySpan(const QDateTime &startDt, const QDateTime &endDt)
-{
-    if (!startDt.isValid() || !endDt.isValid()) return false;
-    const QTime st = startDt.time();
-    const QTime et = endDt.time();
-    const bool startIsMidnight = (st.hour() == 0 && st.minute() == 0 && st.second() == 0 && st.msec() == 0);
-    const bool endIsEndOfDay = (et.hour() == 23 && et.minute() == 59 && et.second() == 59);
-    return startIsMidnight && endIsEndOfDay;
-}
-
 } // namespace
 
 ApiClient::ApiClient(QObject *parent)
@@ -191,9 +181,8 @@ void ApiClient::setBaseUrl(const QString &url)
 
     m_baseUrl = normalized;
     m_csrfToken.clear();
-    m_icsLoaded = false;
+    m_eventsLoaded = false;
     m_forumsLoaded = false;
-    m_registrationsLoaded = false;
     emit baseUrlChanged();
 }
 
@@ -435,7 +424,7 @@ void ApiClient::login(const QString &username, const QString &password)
 
             if (status >= 200 && status < 400 && !stillOnLogin)
             {
-                m_icsLoaded = false;
+                m_eventsLoaded = false;
                 m_currentUsername = username.trimmed();
                 emit currentUsernameChanged();
                 refreshCsrfToken({});
@@ -457,9 +446,8 @@ void ApiClient::logout()
     m_cookieJar->setCookiesFromUrl({}, m_baseUrl);
 
     m_csrfToken.clear();
-    m_icsLoaded = false;
+    m_eventsLoaded = false;
     m_forumsLoaded = false;
-    m_registrationsLoaded = false;
     m_events.clear();
     m_forums.clear();
     m_forumTopics.clear();
@@ -625,26 +613,75 @@ void ApiClient::requestPasswordReset(const QString &email, const QString &captch
     });
 }
 
-void ApiClient::fetchEventsIcs(bool force)
+void ApiClient::fetchEvents(bool force)
 {
     if (!m_loggedIn)
     {
         setStatus(QStringLiteral("Please sign in first."));
         return;
     }
-    if (m_icsLoaded && !force) return;
+    if (m_eventsLoaded && !force) return;
 
-    const QUrl url = m_baseUrl.resolved(QUrl(QString::fromLatin1(kIcsPath)));
-    sendAuthenticatedGet(url, "text/calendar, */*;q=0.8", QStringLiteral("calendar feed"), &m_icsLoaded,
-                         [this](const QByteArray &data) { parseIcsData(data); });
+    const QUrl url = m_baseUrl.resolved(QUrl(QString::fromLatin1(kEventsApiPath)));
+    sendAuthenticatedGet(url, "text/calendar, */*;q=0.8", QStringLiteral("calendar feed"), &m_eventsLoaded,
+                         [this](const QByteArray &data) { parseEventsJson(data); });
 }
 
-void ApiClient::parseIcsData(const QByteArray &data)
+void ApiClient::parseEventsJson(const QByteArray &data)
 {
-    m_events = parseIcsEvents(data, m_baseUrl);
-    m_icsLoaded = true;
+    QJsonArray arr;
+    if (!extractJsonArray(data, QStringLiteral("events"), arr))
+    {
+        setStatus(QStringLiteral("Invalid JSON in events response."));
+        return;
+    }
+
+    QVariantList parsed;
+    for (const QJsonValue &val : arr)
+    {
+        if (!val.isObject()) continue;
+        const QJsonObject obj = val.toObject();
+
+        const QDateTime startDt = parseRegistrationDateTime(obj.value(QStringLiteral("startDate")).toString());
+        const QDateTime endDt = parseRegistrationDateTime(obj.value(QStringLiteral("endDate")).toString());
+        if (!startDt.isValid()) continue;
+
+        const QDateTime effectiveEnd = endDt.isValid() ? endDt : startDt;
+        const bool allDay = obj.value(QStringLiteral("allDay")).toBool(false);
+
+        QString timeLabel;
+        if (!allDay)
+        {
+            timeLabel = startDt.time().toString(QStringLiteral("h:mm ap"));
+            if (effectiveEnd.date() == startDt.date() && effectiveEnd.time() != startDt.time())
+            {
+                timeLabel += QStringLiteral(" - %1").arg(effectiveEnd.time().toString(QStringLiteral("h:mm ap")));
+            }
+        }
+
+        const QString id = obj.value(QStringLiteral("id")).toVariant().toString();
+        const QString rawUrl = obj.value(QStringLiteral("url")).toString();
+
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), id);
+        item.insert(QStringLiteral("title"), obj.value(QStringLiteral("title")).toString(QStringLiteral("Event")));
+        item.insert(QStringLiteral("startDate"), startDt.date().toString(Qt::ISODate));
+        item.insert(QStringLiteral("endDate"), effectiveEnd.date().toString(Qt::ISODate));
+        item.insert(QStringLiteral("startDateTime"), startDt.toString(Qt::ISODate));
+        item.insert(QStringLiteral("endDateTime"), effectiveEnd.toString(Qt::ISODate));
+        item.insert(QStringLiteral("allDay"), allDay);
+        item.insert(QStringLiteral("time"), timeLabel);
+        item.insert(QStringLiteral("location"), obj.value(QStringLiteral("location")).toString());
+        item.insert(QStringLiteral("color"), obj.value(QStringLiteral("color")).toString());
+        item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(rawUrl.isEmpty() ? QStringLiteral("/events/") + id : rawUrl)).toString());
+        item.insert(QStringLiteral("registered"), obj.value(QStringLiteral("registered")).toBool(false));
+        parsed.append(item);
+    }
+
+    m_events = parsed;
+    m_eventsLoaded = true;
     emit eventsChanged();
-    setStatus(QStringLiteral("Loaded %1 calendar entry/entries.").arg(m_events.size()));
+    setStatus(QStringLiteral("Loaded %1 event(s).").arg(parsed.size()));
 }
 
 void ApiClient::fetchForums(bool force)
@@ -805,20 +842,6 @@ void ApiClient::parseTopicPostsJson(const QByteArray &data)
     setStatus(QStringLiteral("Loaded %1 message(s).").arg(parsed.size()));
 }
 
-void ApiClient::fetchRegistrations(bool force)
-{
-    if (!m_loggedIn)
-    {
-        setStatus(QStringLiteral("Please sign in first."));
-        return;
-    }
-    if (m_registrationsLoaded && !force) return;
-
-    const QUrl url = m_baseUrl.resolved(QUrl(QString::fromLatin1(kRegistrationsApiPath)));
-    sendAuthenticatedGet(url, "application/json", QStringLiteral("registrations"), &m_registrationsLoaded,
-                         [this](const QByteArray &data) { parseRegistrationsJson(data); });
-}
-
 void ApiClient::createTopicPost(const QString &topicId, const QString &body)
 {
     const QString trimmedTopicId = topicId.trimmed();
@@ -939,64 +962,6 @@ void ApiClient::createForumTopic(const QString &forumKey, const QString &name, c
                               QStringLiteral("Topic creation rejected (HTTP %1)."),
                               multiPart,
                               [this, trimmedForum]() { fetchForumTopics(trimmedForum); });
-}
-
-void ApiClient::parseRegistrationsJson(const QByteArray &data)
-{
-    QJsonArray arr;
-    if (!extractJsonArray(data, QStringLiteral("registrations"), arr))
-    {
-        setStatus(QStringLiteral("Invalid JSON in registrations response."));
-        return;
-    }
-
-    QVariantList parsed;
-    for (const QJsonValue &val : arr)
-    {
-        if (!val.isObject()) continue;
-        const QJsonObject obj = val.toObject();
-        QVariantMap item;
-        QString id = obj.value(QStringLiteral("id")).toVariant().toString();
-        const QString startString = obj.value(QStringLiteral("startDate")).toString(
-            obj.value(QStringLiteral("start_date")).toString());
-        const QString endString = obj.value(QStringLiteral("endDate")).toString(
-            obj.contains(QStringLiteral("EndDate"))
-                ? obj.value(QStringLiteral("EndDate")).toString()
-                : obj.value(QStringLiteral("end_date")).toString());
-
-        const QDateTime startDt = parseRegistrationDateTime(startString);
-        const QDateTime endDt = parseRegistrationDateTime(endString);
-
-        const QString startIso = startDt.date().toString(Qt::ISODate);
-        const QString endIso = endDt.date().toString(Qt::ISODate);
-        const bool allDay = isAllDaySpan(startDt, endDt);
-        QString timeLabel;
-        if (!allDay)
-        {
-            timeLabel = startDt.time().toString(QStringLiteral("h:mm ap"));
-            if (endDt.date() == startDt.date() && endDt.time() != startDt.time())
-            {
-                timeLabel += QStringLiteral(" - %1").arg(endDt.time().toString(QStringLiteral("h:mm ap")));
-            }
-        }
-
-        item.insert(QStringLiteral("id"), id);
-        item.insert(QStringLiteral("title"), obj.value(QStringLiteral("title")).toString(QStringLiteral("Event Registration")));
-        item.insert(QStringLiteral("startDate"), startIso);
-        item.insert(QStringLiteral("endDate"), endIso);
-        item.insert(QStringLiteral("endDateTime"), endDt.toString(Qt::ISODate));
-        item.insert(QStringLiteral("allDay"), allDay);
-        item.insert(QStringLiteral("time"), timeLabel);
-        item.insert(QStringLiteral("location"), obj.value(QStringLiteral("location")).toString());
-        item.insert(QStringLiteral("color"), obj.value(QStringLiteral("color")).toString(QStringLiteral("#1A73E8")));
-        item.insert(QStringLiteral("url"), m_baseUrl.resolved(QUrl(QStringLiteral("/events/") + id)).toString());
-        parsed.append(item);
-    }
-
-    m_registrations = parsed;
-    m_registrationsLoaded = true;
-    emit registrationsChanged();
-    setStatus(QStringLiteral("Loaded %1 registration(s).").arg(parsed.size()));
 }
 
 QNetworkRequest ApiClient::makeFormPostRequest(const QUrl &url) const

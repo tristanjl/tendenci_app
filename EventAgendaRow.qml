@@ -77,7 +77,7 @@ Rectangle {
             width: 5
             Layout.fillHeight: true
             radius: 3
-            color: BrandTheme.colorForTitle(root.evTitle, root.evColor)
+            color: root.evColor
         }
 
         ColumnLayout {
