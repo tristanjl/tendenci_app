@@ -40,8 +40,8 @@ public:
     QVariantList topicPosts() const { return m_topicPosts; }
     QVariantList registrations() const { return m_registrations; }
     QString currentUsername() const { return m_currentUsername; }
-    QString registerCaptchaUrl() const { return m_registerCaptchaUrl; }
-    QString resetCaptchaUrl() const { return m_resetCaptchaUrl; }
+    QString registerCaptchaUrl() const { return m_registerCaptcha.imageUrl; }
+    QString resetCaptchaUrl() const { return m_resetCaptcha.imageUrl; }
 
     Q_INVOKABLE void login(const QString &username, const QString &password);
     Q_INVOKABLE void logout();
@@ -85,10 +85,17 @@ private:
     static constexpr const char *kForumTopicAddPathTemplate = "/forums/forum/%1/topic/add/";
     static constexpr const char *kRegistrationsApiPath = "/json/registrations/";
 
+    struct CaptchaState
+    {
+        QString key;
+        QString imageUrl;
+    };
+
     void setBusy(bool value);
     void setStatus(const QString &msg);
     void setLoggedIn(bool value);
-    QString csrfToken() const;
+    void refreshCsrfToken(const QString &html = {});
+    void fetchCaptcha(const char *path, const QString &label, CaptchaState &state, void (ApiClient::*changedSignal)());
     bool redirectedToLogin(QNetworkReply *reply) const;
 
     void sendAuthenticatedGet(const QUrl &url,
@@ -110,6 +117,7 @@ private:
     void parseTopicsJson(const QByteArray &data);
     void parseTopicPostsJson(const QByteArray &data);
     void parseRegistrationsJson(const QByteArray &data);
+    QNetworkRequest makeFormPostRequest(const QUrl &url, const QUrl &refererUrl = {}) const;
 
     QNetworkAccessManager m_nam;
     QNetworkCookieJar *m_cookieJar = nullptr;
@@ -122,11 +130,9 @@ private:
     int m_pendingRequests = 0;
     QString m_currentUsername;
     QString m_statusMessage;
-    QString m_resetCaptchaUrl;
-    QString m_resetCaptchaKey;
-    QString m_registerCsrfToken;
-    QString m_registerCaptchaUrl;
-    QString m_registerCaptchaKey;
+    QString m_csrfToken;
+    CaptchaState m_registerCaptcha;
+    CaptchaState m_resetCaptcha;
     QVariantList m_events;
     QVariantList m_forums;
     QVariantList m_forumTopics;
