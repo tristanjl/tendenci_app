@@ -61,4 +61,7 @@ Brand.cmake
 BrandTheme.qml
 
 android/AndroidManifest.xml
-android/res
+android/res/**/*.png
+android/res/values/styles.xml
+
+ios/Assets.xcassets/AppIcon.appiconset/*.png
