@@ -49,6 +49,12 @@ target_link_libraries(${APP_TARGET} PRIVATE
 )
 
 if(IOS)
+    set(IOS_ASSET_CATALOG "${CMAKE_CURRENT_SOURCE_DIR}/ios/Assets.xcassets")
+    target_sources(${APP_TARGET} PRIVATE "${IOS_ASSET_CATALOG}")
+    set_source_files_properties("${IOS_ASSET_CATALOG}" PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources
+    )
+
     set(IOS_INFO_PLIST_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/ios/Info.plist")
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist.template"
@@ -63,6 +69,7 @@ if(IOS)
         MACOSX_BUNDLE_INFO_PLIST "${IOS_INFO_PLIST_GENERATED}"
         XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${APP_BUNDLE_ID}"
         XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
+        XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
     )
 
     target_link_libraries(${APP_TARGET} PRIVATE
